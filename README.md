@@ -1,54 +1,57 @@
-# SYNC Vote — standalone
+# SYNC Vote — standalone clone
 
-A self-hosted copy of Ayham's SYNC 2027 stakeholder voting app (originally a
-Muse Space, slug `sync-vote`). Same catalogue (159 cards in 6 sections),
-same forms (single choice, multiple choice, ranking with 50/35/15 point
-weights, typed number, free text, pricing matrix, and gate cards rated
-Must have / Nice to have / Not needed), bilingual Arabic/English with RTL,
-per-section organiser lock toggles, and the stakeholder "Suggest a card"
-flow. This copy has its **own separate database** — votes cast here do not
-mix with the Muse Space's votes.
+A self-contained copy of the SYNC 2027 stakeholder voting app (the
+Muse Space `sync-vote`), ported to run anywhere Bun runs — no Muse
+platform involved. The client and the action handlers are the original
+app's code, byte for byte; only the platform layer underneath was
+replaced. See [PORTING.md](./PORTING.md) for exactly what changed and
+why.
 
 ## Run locally
 
-```bash
-npm start          # or: node server.js
-# open http://localhost:3000
+```sh
+bun install
+bun run build     # builds the client into client/dist
+bun run start     # serves the app + API on $PORT (default 3000)
 ```
 
-No dependencies to install (plain Node.js ≥ 18, `node:http` only), no
-environment secrets. The server listens on `process.env.PORT || 3000`.
-Data persists in `./data/db.json` (created on first write).
+Open http://localhost:3000. Data is stored in `data/app.db` (SQLite,
+created on first start; the original drizzle migrations are applied
+automatically).
 
-The **first person to register** (name + email onboarding) becomes the
-organiser: only the organiser sees the per-section open/lock toggles in
-the Me tab and the full People overview.
+**Organiser:** the *first* person to register (name + email on the
+onboarding screen) becomes the organiser — they alone see the
+section open/lock toggles and the People overview. Use a fresh
+browser/profile for the organiser, because identity lives in that
+browser's localStorage.
 
 ## Deploy on Railway
 
-1. Push this folder to a GitHub repo.
-2. In Railway: **New Project → Deploy from GitHub repo**, pick the repo.
-3. Railway auto-detects Node.js, runs `npm start`, and sets `PORT`
-   automatically — no build command or variables needed.
-4. Add a public domain under the service's **Settings → Networking**
-   (Railway's generated `*.up.railway.app` domain, or your own custom
-   domain).
-5. Persistence: attach a **Volume** mounted at the app's `data`
-   directory (e.g. `/app/data`) so `db.json` survives redeploys. Without
-   a volume, data resets when the container is replaced.
+1. Push this repo to GitHub and create a Railway project from it
+   (Railway detects `bun.lock` / `packageManager: bun` and uses Bun).
+2. Build command: `bun run build` (nixpacks runs the package.json
+   `build` script automatically).
+3. Start command: `bun run start` (also the package.json default).
+   Railway sets `PORT`; the server binds it automatically.
+4. **Attach a volume** mounted at the app's `data/` directory
+   (service → Settings → Volumes, mount path `/app/data` — or set the
+   `DATA_DIR` environment variable to the mount path). Without a
+   volume, votes live on the ephemeral container filesystem and are
+   lost on redeploy.
+5. Add a public domain (service → Settings → Networking) and share
+   the link. Stakeholders need no account — just the link.
+
+Every push to the connected branch redeploys; the database on the
+volume is untouched by deploys.
 
 ## Layout
 
-- `server.js` — HTTP server + JSON API (`POST /api/<action>`) mirroring the
-  Space's actions: `castvote`, `getresults`, `getmyballot`,
-  `getmyprofile`, `registerprofile`, `setnote`, `suggestcard`,
-  `getsuggestedcards`, `getgateway`, `setsectionopen`,
-  `getowneroverview`, `issuerespondentcredential`, plus `getcatalog`.
-- `catalog.json` — the full extracted catalogue: 6 areas, 46 items,
-  159 cards with bilingual wording, options, matrix rows/columns, gate
-  skips and the suggested-card base id.
-- `public/` — the mobile-first client (dashboard, vote, results, Me,
-  People; Arabic/English toggle).
-- `data/` — runtime data (`db.json`), created automatically.
-- `GAPS.md` — anything that could not be recovered exactly, and the
-  deliberate simplifications versus the hosted Space.
+```
+client/            the original React client, verbatim (src/, build.mjs)
+server/src/        the original actions, catalog and schema, verbatim
+server/index.ts    the standalone runtime (new — see PORTING.md)
+drizzle/           the original SQL migrations, applied on first start
+vendor/space-sdk/  the platform SDK build the original runs against,
+                   vendored so the client code is untouched
+data/              SQLite database (created at runtime; git-ignored)
+```
