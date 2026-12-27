@@ -1,0 +1,69 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1798373013169,
+      "tag": "0001_initial",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1798373013169,
+      "tag": "0002_votes_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798373653534,
+      "tag": "0003_add_respondents_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1798395326797,
+      "tag": "0004_add_note_title",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798396649214,
+      "tag": "0005_add_respondent_credentials_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798396922997,
+      "tag": "0006_add_selections_column_for_multi_choice",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798404251691,
+      "tag": "0007_add_matrix_column_for_pricing_matrix_card",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1798405310975,
+      "tag": "0008_add_app_state_table_for_section_gateway",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798406403386,
+      "tag": "0009_add_suggested_cards_table",
+      "breakpoints": true
+    }
+  ]
+}
