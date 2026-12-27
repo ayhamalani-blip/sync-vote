@@ -1,0 +1,1 @@
+{"description":"SYNC 2027 stakeholder voting app — standalone self-hosted copy of the Muse Space 'sync-vote'.","engines":{"node":">=18"},"main":"server.js","name":"sync-vote-standalone","private":true,"scripts":{"start":"node server.js"},"version":"1.0.0"}
