@@ -1,0 +1,758 @@
+// Actions for SYNC Vote: a stakeholder's own ballot, per-card notes, and the
+// aggregate results across all respondents.
+//
+// The card catalog itself is static approved content (server/src/catalog.ts);
+// only answers live in the database, one row per (respondent, card).
+// Stakeholders can also suggest their own cards (suggestCard): those live
+// in the database too, go live immediately in the section the proposer
+// chose, and from then on behave exactly like catalog cards.
+// Respondent identity: the verified viewer when the runtime provides one,
+// otherwise a server-issued, unguessable per-device credential (see
+// issueRespondentCredential / resolveRespondentKey).
+
+import { defineAction, z, type ActionsModule, type Ctx } from "@hatch/space-sdk";
+import { eq } from "drizzle-orm";
+import * as schema from "./schema";
+import { CARD_MAP, CARDS, AREAS, SUGGESTED_CARD_BASE, cardOptions, suggestedCardDef, type CardDef } from "./catalog";
+
+const NOTE_REASONS = ["too-big", "too-small", "wrong-priority", "unclear", "other"] as const;
+
+const voteShape = z.object({
+  cardId: z.number(),
+  kind: z.enum(["option", "noview", "ranking", "number", "text", "none", "multi", "matrix"]),
+  optionIndex: z.number().nullable(),
+  ranking: z.array(z.number()).nullable(),
+  selections: z.array(z.number()).nullable(),
+  matrix: z.array(z.number().nullable()).nullable(),
+  numberValue: z.number().nullable(),
+  textValue: z.string().nullable(),
+  noteReason: z.enum(NOTE_REASONS).nullable(),
+  noteTitle: z.string().nullable(),
+  noteText: z.string().nullable(),
+});
+
+type VoteRow = typeof schema.votes.$inferSelect;
+
+function parseIndexList(raw: string | null): number[] | null {
+  if (!raw) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (Array.isArray(parsed)) return parsed.filter((n): n is number => typeof n === "number");
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function parseMatrixList(raw: string | null): (number | null)[] | null {
+  if (!raw) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (Array.isArray(parsed)) return parsed.map((n) => (typeof n === "number" ? n : null));
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function toVote(row: VoteRow): z.infer<typeof voteShape> {
+  return {
+    cardId: row.cardId,
+    kind: row.kind,
+    optionIndex: row.optionIndex,
+    ranking: parseIndexList(row.ranking),
+    selections: parseIndexList(row.selections),
+    matrix: parseMatrixList(row.matrix),
+    numberValue: row.numberValue,
+    textValue: row.textValue,
+    noteReason: row.noteReason,
+    noteTitle: row.noteTitle,
+    noteText: row.noteText,
+  };
+}
+
+function respondentKey(ctx: Ctx, clientId: string): string {
+  const v = ctx.viewer;
+  if (v) {
+    if (v.source === "local") return `u:${v.userId}`;
+    if (v.source === "peer") return `u:${v.museId}`;
+    return `u:${v.tokenId}`;
+  }
+  return `d:${clientId}`;
+}
+
+// Resolves the respondent key for a request. A verified viewer keys the
+// ballot directly. Without one, the caller-supplied id is accepted ONLY as
+// a server-issued credential: it must exist in respondent_credentials
+// (issued by issueRespondentCredential). A pre-existing device id from
+// before server issuance is adopted into the table on first use, but only
+// when it already owns a profile or votes — an arbitrary caller-invented
+// id that owns nothing is rejected, so it can never become an identity.
+async function resolveRespondentKey(ctx: Ctx, clientId: string): Promise<string> {
+  if (ctx.viewer) return respondentKey(ctx, clientId);
+  const key = `d:${clientId}`;
+  const db = ctx.db<typeof schema>();
+  const issued = await db
+    .select()
+    .from(schema.respondentCredentials)
+    .where(eq(schema.respondentCredentials.credential, clientId));
+  if (issued.length > 0) return key;
+  const profiles = await db
+    .select()
+    .from(schema.respondents)
+    .where(eq(schema.respondents.respondentKey, key));
+  let owns = profiles.length > 0;
+  if (!owns) {
+    const existing = await db
+      .select()
+      .from(schema.votes)
+      .where(eq(schema.votes.respondentKey, key));
+    owns = existing.length > 0;
+  }
+  if (!owns) throw new Error("Unknown respondent credential");
+  await db
+    .insert(schema.respondentCredentials)
+    .values({ credential: clientId, createdAt: new Date() })
+    .onConflictDoNothing();
+  return key;
+}
+
+const okResponse = z.object({ ok: z.literal(true) });
+
+const suggestResponse = z.object({ ok: z.literal(true), cardId: z.number() });
+
+const profileShape = z.object({ name: z.string(), email: z.string() });
+
+function isOwner(ctx: Ctx): boolean {
+  return ctx.viewer?.isOwner ?? false;
+}
+
+// ── Section gateway ────────────────────────────────────────────────
+// Each section is independently open or locked, controlled by the
+// organiser: any section can be opened or locked again, in any order.
+// The open set lives in app_state under "open_areas" as a JSON list of
+// area ids. State written by the earlier sequential gateway (a count
+// under "open_sections") is honoured as the starting set — the first N
+// sections open — and before either existed, the launch state applies:
+// Direction and Audiences open, the other four locked.
+
+const OPEN_AREAS_KEY = "open_areas";
+const LEGACY_OPEN_COUNT_KEY = "open_sections";
+const DEFAULT_OPEN_AREAS: readonly string[] = ["direction", "audiences"];
+
+async function getOpenAreas(ctx: Ctx): Promise<Set<string>> {
+  const db = ctx.db<typeof schema>();
+  const rows = await db.select().from(schema.appState).where(eq(schema.appState.key, OPEN_AREAS_KEY));
+  const raw = rows[0]?.value;
+  if (raw !== undefined) {
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return new Set(parsed.filter((x): x is string => typeof x === "string" && AREAS.some((a) => a.id === x)));
+      }
+    } catch {
+      // unreadable state: fall through to the legacy/default state
+    }
+  }
+  const legacy = await db
+    .select()
+    .from(schema.appState)
+    .where(eq(schema.appState.key, LEGACY_OPEN_COUNT_KEY));
+  const legacyRaw = legacy[0]?.value;
+  const legacyCount = legacyRaw === undefined ? NaN : Number.parseInt(legacyRaw, 10);
+  if (Number.isFinite(legacyCount)) {
+    const n = Math.min(Math.max(legacyCount, 0), AREAS.length);
+    return new Set(AREAS.slice(0, n).map((a) => a.id));
+  }
+  return new Set(DEFAULT_OPEN_AREAS.filter((id) => AREAS.some((a) => a.id === id)));
+}
+
+function isAreaOpen(areaId: string, openAreas: ReadonlySet<string>): boolean {
+  return openAreas.has(areaId);
+}
+
+async function saveOpenAreas(ctx: Ctx, openAreas: ReadonlySet<string>): Promise<void> {
+  const db = ctx.db<typeof schema>();
+  const value = JSON.stringify(AREAS.filter((a) => openAreas.has(a.id)).map((a) => a.id));
+  await db
+    .insert(schema.appState)
+    .values({ key: OPEN_AREAS_KEY, value })
+    .onConflictDoUpdate({ target: [schema.appState.key], set: { value } });
+}
+
+async function assertCardOpen(ctx: Ctx, card: CardDef): Promise<void> {
+  const openAreas = await getOpenAreas(ctx);
+  if (!isAreaOpen(card.area, openAreas)) {
+    throw new Error("This section is not open yet.");
+  }
+}
+
+// ── Card resolution (static catalog + stakeholder-suggested) ──────
+// A card id either names a static catalog card or, at
+// SUGGESTED_CARD_BASE + row id, a card a stakeholder suggested. Every
+// ballot action resolves through here, so a suggested card obeys
+// exactly the same rules (section gateway, answer shapes, notes) as a
+// catalog card from the moment it is created.
+
+async function suggestedCardDefs(ctx: Ctx): Promise<CardDef[]> {
+  const db = ctx.db<typeof schema>();
+  const rows = await db.select().from(schema.suggestedCards);
+  return rows.map((r) => suggestedCardDef(r)).sort((a, b) => a.id - b.id);
+}
+
+async function resolveCard(ctx: Ctx, cardId: number): Promise<CardDef> {
+  const card = CARD_MAP.get(cardId);
+  if (card) return card;
+  if (cardId > SUGGESTED_CARD_BASE) {
+    const db = ctx.db<typeof schema>();
+    const rows = await db
+      .select()
+      .from(schema.suggestedCards)
+      .where(eq(schema.suggestedCards.id, cardId - SUGGESTED_CARD_BASE));
+    const row = rows[0];
+    if (row) return suggestedCardDef(row);
+  }
+  throw new Error(`Unknown card ${cardId}`);
+}
+
+const gatewayResponse = z.object({ openAreas: z.array(z.string()), totalSections: z.number() });
+
+function gatewayState(openAreas: ReadonlySet<string>): z.infer<typeof gatewayResponse> {
+  return {
+    openAreas: AREAS.filter((a) => openAreas.has(a.id)).map((a) => a.id),
+    totalSections: AREAS.length,
+  };
+}
+
+export const Actions = {
+  getGateway: defineAction({
+    description:
+      "Returns which questionnaire sections the organiser has open right now. Sections are independent: each one is open or locked on its own, in any order (at launch, Direction and Audiences are open and the rest locked).",
+    request: z.object({}),
+    response: gatewayResponse,
+    async handler(ctx): Promise<z.infer<typeof gatewayResponse>> {
+      return gatewayState(await getOpenAreas(ctx));
+    },
+  }),
+
+  setSectionOpen: defineAction({
+    description:
+      "Organiser only: opens or locks one questionnaire section for every respondent at once. Sections are independent — any section can be opened or locked again, in any order. Returns the new gateway state.",
+    request: z.object({
+      area: z.enum(AREAS.map((a) => a.id) as [string, ...string[]]),
+      open: z.boolean(),
+    }),
+    response: gatewayResponse,
+    async handler(ctx, args): Promise<z.infer<typeof gatewayResponse>> {
+      if (!isOwner(ctx)) throw new Error("Only the organiser can open or lock a section.");
+      const openAreas = await getOpenAreas(ctx);
+      if (args.open) openAreas.add(args.area);
+      else openAreas.delete(args.area);
+      await saveOpenAreas(ctx, openAreas);
+      ctx.invalidateQueries();
+      return gatewayState(openAreas);
+    },
+  }),
+
+  issueRespondentCredential: defineAction({
+    description:
+      "Issues a new unguessable respondent credential from the server. A device without a verified viewer calls this once, stores the returned id, and presents it with every ballot action; the server accepts only credentials it issued (or adopted from a pre-existing ballot).",
+    request: z.object({}),
+    response: z.object({ respondentId: z.string() }),
+    async handler(ctx) {
+      const db = ctx.db<typeof schema>();
+      const credential = crypto.randomUUID();
+      await db
+        .insert(schema.respondentCredentials)
+        .values({ credential, createdAt: new Date() });
+      return { respondentId: credential };
+    },
+  }),
+
+  getSuggestedCards: defineAction({
+    description:
+      "Lists every card stakeholders have suggested (raw rows: id, section, text, optional short line, proposer name): each one is already live in the section its proposer chose (there is no approval step), as a gate card carrying the proposer's name. The client turns each row into a card with the catalog's suggestedCardDef.",
+    request: z.object({}),
+    response: z.object({
+      cards: z.array(
+        z.object({
+          id: z.number(),
+          area: z.string(),
+          question: z.string(),
+          line: z.string().nullable(),
+          proposerName: z.string(),
+        }),
+      ),
+    }),
+    async handler(ctx) {
+      const db = ctx.db<typeof schema>();
+      const rows = await db.select().from(schema.suggestedCards);
+      return {
+        cards: rows
+          .map((r) => ({
+            id: r.id,
+            area: r.area,
+            question: r.question,
+            line: r.line,
+            proposerName: r.proposerName,
+          }))
+          .sort((a, b) => a.id - b.id),
+      };
+    },
+  }),
+
+  suggestCard: defineAction({
+    description:
+      "Creates a new card suggested by a stakeholder: the proposer must choose which section it belongs to, and the card goes live immediately for everyone to vote on — no organiser approval step. A card suggested into a still-locked section waits there and becomes votable when the organiser opens that section. The card carries the proposer's registered name.",
+    request: z.object({
+      respondentId: z.string().min(8).max(80),
+      area: z.enum(AREAS.map((a) => a.id) as [string, ...string[]]),
+      question: z.string().trim().min(1).max(200),
+      line: z.string().trim().max(200).default(""),
+    }),
+    response: suggestResponse,
+    async handler(ctx, args): Promise<z.infer<typeof suggestResponse>> {
+      const db = ctx.db<typeof schema>();
+      const key = await resolveRespondentKey(ctx, args.respondentId);
+      const profiles = await db
+        .select()
+        .from(schema.respondents)
+        .where(eq(schema.respondents.respondentKey, key));
+      const profile = profiles[0];
+      if (!profile) throw new Error("Register your name before suggesting a card.");
+      const inserted = await db
+        .insert(schema.suggestedCards)
+        .values({
+          respondentKey: key,
+          proposerName: profile.name,
+          area: args.area,
+          question: args.question,
+          line: args.line ? args.line : null,
+          createdAt: new Date(),
+        })
+        .returning({ id: schema.suggestedCards.id });
+      const row = inserted[0];
+      if (!row) throw new Error("Could not save the suggested card.");
+      ctx.invalidateQueries();
+      return { ok: true as const, cardId: SUGGESTED_CARD_BASE + row.id };
+    },
+  }),
+
+  getMyBallot: defineAction({
+    description: "Returns the current respondent's own answers and notes, one per card they have touched.",
+    request: z.object({ respondentId: z.string().min(8).max(80) }),
+    response: z.object({ votes: z.array(voteShape) }),
+    async handler(ctx, args) {
+      const db = ctx.db<typeof schema>();
+      const rows = await db
+        .select()
+        .from(schema.votes)
+        .where(eq(schema.votes.respondentKey, await resolveRespondentKey(ctx, args.respondentId)));
+      return { votes: rows.map(toVote) };
+    },
+  }),
+
+  getMyProfile: defineAction({
+    description:
+      "Returns the current respondent's onboarding profile (name and email) if they have completed the single onboarding screen, plus whether the viewer is the organiser.",
+    request: z.object({ respondentId: z.string().min(8).max(80) }),
+    response: z.object({ profile: profileShape.nullable(), isOwner: z.boolean() }),
+    async handler(ctx, args) {
+      const db = ctx.db<typeof schema>();
+      const rows = await db
+        .select()
+        .from(schema.respondents)
+        .where(eq(schema.respondents.respondentKey, await resolveRespondentKey(ctx, args.respondentId)));
+      const row = rows[0];
+      return {
+        profile: row ? { name: row.name, email: row.email } : null,
+        isOwner: isOwner(ctx),
+      };
+    },
+  }),
+
+  registerProfile: defineAction({
+    description:
+      "Saves the respondent's name and email from the single onboarding screen, linked to their respondent key so every vote they cast is attributable to them. No password is involved.",
+    request: z.object({
+      respondentId: z.string().min(8).max(80),
+      name: z.string().trim().min(1).max(120),
+      email: z.string().trim().email().max(200),
+    }),
+    response: okResponse,
+    async handler(ctx, args): Promise<z.infer<typeof okResponse>> {
+      const db = ctx.db<typeof schema>();
+      const key = await resolveRespondentKey(ctx, args.respondentId);
+      const now = new Date();
+      await db
+        .insert(schema.respondents)
+        .values({ respondentKey: key, name: args.name, email: args.email, createdAt: now, updatedAt: now })
+        .onConflictDoUpdate({
+          target: [schema.respondents.respondentKey],
+          set: { name: args.name, email: args.email, updatedAt: now },
+        });
+      ctx.invalidateQueries();
+      return { ok: true as const };
+    },
+  }),
+
+  getOwnerOverview: defineAction({
+    description:
+      "Organiser only: lists every named stakeholder with their completion progress and their per-card answers, so the organiser can see who voted what.",
+    request: z.object({}),
+    response: z.object({
+      respondents: z.array(
+        z.object({
+          respondentKey: z.string(),
+          name: z.string(),
+          email: z.string(),
+          answered: z.number(),
+          votes: z.array(voteShape),
+        }),
+      ),
+    }),
+    async handler(ctx) {
+      if (!isOwner(ctx)) throw new Error("Only the organiser can see individual votes.");
+      const db = ctx.db<typeof schema>();
+      const people = await db.select().from(schema.respondents);
+      const allVotes = await db.select().from(schema.votes);
+      // Progress counts answers on cards that exist today (catalog +
+      // suggested): answers left on since-removed cards stay stored
+      // but are not progress toward the current questionnaire.
+      const knownIds = new Set([...CARDS, ...(await suggestedCardDefs(ctx))].map((c) => c.id));
+      const byKey = new Map<string, VoteRow[]>();
+      for (const row of allVotes) {
+        const list = byKey.get(row.respondentKey) ?? [];
+        list.push(row);
+        byKey.set(row.respondentKey, list);
+      }
+      const respondents = people
+        .map((p) => {
+          const rows = byKey.get(p.respondentKey) ?? [];
+          const votes = rows.map(toVote).sort((a, b) => a.cardId - b.cardId);
+          return {
+            respondentKey: p.respondentKey,
+            name: p.name,
+            email: p.email,
+            answered: votes.filter((v) => v.kind !== "none" && knownIds.has(v.cardId)).length,
+            votes,
+          };
+        })
+        .sort((a, b) => a.name.localeCompare(b.name));
+      return { respondents };
+    },
+  }),
+
+  castVote: defineAction({
+    description:
+      "Saves (or replaces) the respondent's answer to one card: a tapped option, a set of selections on a multiple-choice card (an empty set clears the answer), a No view, a ranking of one to three items saved on every tap (an empty ranking clears the answer), a typed number, free text, or a pricing-matrix answer (one price-column index per row, null for a row not yet priced; all null clears the answer). Any note already on the card is kept.",
+    request: z.object({
+      respondentId: z.string().min(8).max(80),
+      cardId: z.number().int().min(1).max(SUGGESTED_CARD_BASE + 999999),
+      kind: z.enum(["option", "noview", "ranking", "number", "text", "multi", "matrix"]),
+      optionIndex: z.number().int().min(0).max(2).nullable().default(null),
+      ranking: z.array(z.number().int().min(0).max(16)).nullable().default(null),
+      selections: z.array(z.number().int().min(0).max(9)).nullable().default(null),
+      matrix: z.array(z.number().int().min(0).max(9).nullable()).max(12).nullable().default(null),
+      numberValue: z.number().positive().max(1_000_000).nullable().default(null),
+      textValue: z.string().trim().min(1).max(2000).nullable().default(null),
+    }),
+    response: okResponse,
+    async handler(ctx, args): Promise<z.infer<typeof okResponse>> {
+      const card = await resolveCard(ctx, args.cardId);
+      // Section gateway: a card in a still-locked section cannot be
+      // voted on, whoever asks — the section opens for everyone at once.
+      const openAreas = await getOpenAreas(ctx);
+      if (!isAreaOpen(card.area, openAreas)) throw new Error("This section is not open yet.");
+      // The answer shape must match the card's form.
+      if (args.kind === "option") {
+        if (
+          card.form === "ranking" ||
+          card.form === "number" ||
+          card.form === "open" ||
+          card.form === "commitment" ||
+          card.form === "multi" ||
+          card.form === "matrix"
+        ) {
+          throw new Error(`Card ${args.cardId} does not take an option answer`);
+        }
+        if (args.optionIndex === null) throw new Error("An option answer needs an option index");
+      }
+      if (args.kind === "matrix") {
+        if (card.form !== "matrix") throw new Error(`Card ${args.cardId} is not a matrix card`);
+        const picks = args.matrix ?? [];
+        const rowCount = card.matrixRows?.length ?? 0;
+        const colCount = card.matrixCols?.length ?? 0;
+        // A matrix answer carries exactly one entry per row: a price
+        // column index, or null while that row is unpriced. Every tap
+        // saves, so a partially priced matrix is a valid saved answer;
+        // an all-null matrix clears the answer (any note is kept).
+        if (picks.length !== rowCount) throw new Error("A matrix answer needs one entry per row");
+        if (picks.some((p) => p !== null && (p < 0 || p >= colCount))) throw new Error("Matrix price out of range");
+      }
+      if (args.kind === "multi") {
+        if (card.form !== "multi") throw new Error(`Card ${args.cardId} is not a multiple-choice card`);
+        const sel = args.selections ?? [];
+        // An empty selection set is allowed: selections save on every
+        // tick, so unticking the last option clears the voter's answer
+        // on the card (any note on the card is kept).
+        if (new Set(sel).size !== sel.length) throw new Error("Selections must be distinct");
+        const itemCount = card.options?.length ?? 0;
+        if (sel.some((i) => i < 0 || i >= itemCount)) throw new Error("Selection out of range");
+      }
+      if (args.kind === "ranking") {
+        if (card.form !== "ranking") throw new Error(`Card ${args.cardId} is not a ranking card`);
+        const r = args.ranking ?? [];
+        // Rankings save on every tap, so a partial ranking (one or two
+        // picks) is a valid saved answer: each picked position earns its
+        // weighted points (50/35/15). An empty ranking clears the answer
+        // (any note on the card is kept), like unticking every option on
+        // a multiple-choice card.
+        if (r.length > 3) throw new Error("A ranking orders at most three items");
+        if (new Set(r).size !== r.length) throw new Error("Ranking items must be distinct");
+        const itemCount = card.options?.length ?? 0;
+        if (r.some((i) => i < 0 || i >= itemCount)) throw new Error("Ranking item out of range");
+      }
+      if (args.kind === "number") {
+        if (card.form !== "number") throw new Error(`Card ${args.cardId} is not a number card`);
+        if (args.numberValue === null) throw new Error("A number answer needs a value");
+      }
+      if (args.kind === "text") {
+        if (card.form !== "open" && card.form !== "commitment") throw new Error(`Card ${args.cardId} is not a text card`);
+        if (!args.textValue) throw new Error("A text answer cannot be empty");
+      }
+      if (
+        args.kind === "noview" &&
+        (card.form === "open" || card.form === "commitment" || card.form === "number" || card.form === "matrix")
+      ) {
+        throw new Error(`Card ${args.cardId} has no No view state`);
+      }
+
+      const db = ctx.db<typeof schema>();
+      const key = await resolveRespondentKey(ctx, args.respondentId);
+      const now = new Date();
+      const clearedMulti = args.kind === "multi" && (args.selections ?? []).length === 0;
+      const clearedRanking = args.kind === "ranking" && (args.ranking ?? []).length === 0;
+      const clearedMatrix = args.kind === "matrix" && (args.matrix ?? []).every((p) => p === null);
+      const values = {
+        respondentKey: key,
+        cardId: args.cardId,
+        kind: clearedMulti || clearedRanking || clearedMatrix ? ("none" as const) : args.kind,
+        optionIndex: args.kind === "option" ? args.optionIndex : null,
+        ranking: args.kind === "ranking" && !clearedRanking ? JSON.stringify(args.ranking) : null,
+        selections:
+          args.kind === "multi" && !clearedMulti
+            ? JSON.stringify([...(args.selections ?? [])].sort((a, b) => a - b))
+            : null,
+        matrix: args.kind === "matrix" && !clearedMatrix ? JSON.stringify(args.matrix) : null,
+        numberValue: args.kind === "number" ? args.numberValue : null,
+        textValue: args.kind === "text" ? args.textValue : null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      await db
+        .insert(schema.votes)
+        .values(values)
+        .onConflictDoUpdate({
+          target: [schema.votes.respondentKey, schema.votes.cardId],
+          set: {
+            kind: values.kind,
+            optionIndex: values.optionIndex,
+            ranking: values.ranking,
+            selections: values.selections,
+            matrix: values.matrix,
+            numberValue: values.numberValue,
+            textValue: values.textValue,
+            updatedAt: now,
+          },
+        });
+      ctx.invalidateQueries();
+      return { ok: true as const };
+    },
+  }),
+
+  setNote: defineAction({
+    description:
+      "Saves or clears the respondent's note on one card: a short title (at most six words), an optional reason chip (too big, too small, wrong priority, unclear, other), and/or a short description. The title and description show on the card itself. Totals stay anonymous; the note is the respondent's own.",
+    request: z.object({
+      respondentId: z.string().min(8).max(80),
+      cardId: z.number().int().min(1).max(SUGGESTED_CARD_BASE + 999999),
+      reason: z.enum(NOTE_REASONS).nullable().default(null),
+      title: z
+        .string()
+        .trim()
+        .max(80)
+        .refine((t) => t === "" || t.split(/\s+/).length <= 6, "A note title is at most six words")
+        .default(""),
+      text: z.string().trim().max(200).default(""),
+    }),
+    response: okResponse,
+    async handler(ctx, args): Promise<z.infer<typeof okResponse>> {
+      const card = await resolveCard(ctx, args.cardId);
+      await assertCardOpen(ctx, card);
+      const db = ctx.db<typeof schema>();
+      const key = await resolveRespondentKey(ctx, args.respondentId);
+      const now = new Date();
+      const noteReason = args.reason;
+      const noteTitle = args.title ? args.title : null;
+      const noteText = args.text ? args.text : null;
+      await db
+        .insert(schema.votes)
+        .values({
+          respondentKey: key,
+          cardId: args.cardId,
+          kind: "none",
+          noteReason,
+          noteTitle,
+          noteText,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .onConflictDoUpdate({
+          target: [schema.votes.respondentKey, schema.votes.cardId],
+          set: { noteReason, noteTitle, noteText, updatedAt: now },
+        });
+      ctx.invalidateQueries();
+      return { ok: true as const };
+    },
+  }),
+
+  getResults: defineAction({
+    description:
+      "Aggregates every respondent's answers per card: option counts and No view counts (excluded from percentages), ranking position counts, salary number summaries, open-text answers, per-row price counts on the pricing-matrix card, and the distinct voter count.",
+    request: z.object({}),
+    response: z.object({
+      voterCount: z.number(),
+      cards: z.array(
+        z.object({
+          cardId: z.number(),
+          total: z.number(),
+          noView: z.number(),
+          counts: z.array(z.number()),
+          rankCounts: z.array(z.array(z.number())).nullable(),
+          matrixCounts: z.array(z.array(z.number())).nullable(),
+          numbers: z
+            .object({ count: z.number(), average: z.number(), min: z.number(), max: z.number() })
+            .nullable(),
+          texts: z.array(z.string()),
+        }),
+      ),
+    }),
+    async handler(ctx) {
+      const db = ctx.db<typeof schema>();
+      const allRows = await db.select().from(schema.votes);
+      // Section gateway: answers on cards in still-locked sections stay
+      // stored but out of the aggregates until the organiser opens that
+      // section — then they count exactly as before. Stakeholder-
+      // suggested cards aggregate exactly like catalog cards; answers
+      // on cards that no longer exist (the removed programme cards)
+      // stay stored but out of the aggregates.
+      const openAreas = await getOpenAreas(ctx);
+      const allCards = [...CARDS, ...(await suggestedCardDefs(ctx))];
+      const defById = new Map(allCards.map((c) => [c.id, c]));
+      const rows = allRows.filter((r) => {
+        const card = defById.get(r.cardId);
+        return card !== undefined && isAreaOpen(card.area, openAreas);
+      });
+      const voters = new Set<string>();
+      for (const row of rows) {
+        if (row.kind !== "none") voters.add(row.respondentKey);
+      }
+      const cards = allCards.map((card) => {
+        const mine = rows.filter((r) => r.cardId === card.id);
+        // Option counts: three slots for the three-option forms, but a
+        // multiple-choice card carries one slot per option (the
+        // lounges card has four).
+        const counts =
+          card.form === "multi" ? cardOptions(card).map(() => 0) : [0, 0, 0];
+        let noView = 0;
+        let total = 0;
+        let rankCounts: number[][] | null = null;
+        let matrixCounts: number[][] | null = null;
+        const nums: number[] = [];
+        const texts: string[] = [];
+        // Only answers whose shape matches the card's current form count:
+        // cards whose form changed in the mind-map restructure (e.g. the
+        // money cards that became numeric input) may still hold older
+        // answers in the previous shape.
+        const matchesForm = (kind: string): boolean => {
+          if (card.form === "ranking") return kind === "ranking";
+          if (card.form === "number") return kind === "number";
+          if (card.form === "open" || card.form === "commitment") return kind === "text";
+          if (card.form === "multi") return kind === "multi" || kind === "noview";
+          if (card.form === "matrix") return kind === "matrix";
+          return kind === "option" || kind === "noview";
+        };
+        for (const row of mine) {
+          if (!matchesForm(row.kind)) continue;
+          if (row.kind === "multi") {
+            // One voter, possibly several selections: the voter counts
+            // once in the total, and each selected option gains a count.
+            total += 1;
+            for (const idx of toVote(row).selections ?? []) {
+              const cur = counts[idx];
+              if (cur !== undefined) counts[idx] = cur + 1;
+            }
+          } else if (row.kind === "option" && row.optionIndex !== null) {
+            const cur = counts[row.optionIndex];
+            if (cur !== undefined) {
+              counts[row.optionIndex] = cur + 1;
+              total += 1;
+            }
+          } else if (row.kind === "noview") {
+            noView += 1;
+          } else if (row.kind === "ranking") {
+            total += 1;
+            if (!rankCounts) {
+              rankCounts = Array.from({ length: cardOptions(card).length }, () => [0, 0, 0]);
+            }
+            const v = toVote(row).ranking ?? [];
+            v.forEach((item, pos) => {
+              const cell = rankCounts?.[item]?.[pos];
+              if (cell !== undefined && rankCounts) rankCounts[item]![pos] = cell + 1;
+            });
+          } else if (row.kind === "matrix") {
+            // One voter, one price per row: the voter counts once in
+            // the total, and each priced row adds one count to that
+            // row's chosen price column.
+            total += 1;
+            if (!matrixCounts) {
+              matrixCounts = (card.matrixRows ?? []).map(() => Array(card.matrixCols?.length ?? 0).fill(0));
+            }
+            const picks = toVote(row).matrix ?? [];
+            picks.forEach((col, rowIdx) => {
+              if (col === null) return;
+              const cell = matrixCounts?.[rowIdx]?.[col];
+              if (cell !== undefined && matrixCounts) matrixCounts[rowIdx]![col] = cell + 1;
+            });
+          } else if (row.kind === "number" && row.numberValue !== null) {
+            nums.push(row.numberValue);
+            total += 1;
+          } else if (row.kind === "text" && row.textValue) {
+            texts.push(row.textValue);
+            total += 1;
+          }
+        }
+        return {
+          cardId: card.id,
+          total,
+          noView,
+          counts,
+          rankCounts,
+          matrixCounts,
+          numbers:
+            nums.length > 0
+              ? {
+                  count: nums.length,
+                  average: Math.round(nums.reduce((a, b) => a + b, 0) / nums.length),
+                  min: Math.min(...nums),
+                  max: Math.max(...nums),
+                }
+              : null,
+          texts: texts.slice(0, 200),
+        };
+      });
+      return { voterCount: voters.size, cards };
+    },
+  }),
+} satisfies ActionsModule;
