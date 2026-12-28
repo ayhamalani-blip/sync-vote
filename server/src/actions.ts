@@ -182,6 +182,9 @@ async function saveOpenAreas(ctx: Ctx, openAreas: ReadonlySet<string>): Promise<
 }
 
 async function assertCardOpen(ctx: Ctx, card: CardDef): Promise<void> {
+  // The organiser can work in any section, open or locked — the lock
+  // is for stakeholders, so Ayham can review a section before opening it.
+  if (isOwner(ctx)) return;
   const openAreas = await getOpenAreas(ctx);
   if (!isAreaOpen(card.area, openAreas)) {
     throw new Error("This section is not open yet.");
@@ -681,9 +684,11 @@ export const Actions = {
     async handler(ctx, args): Promise<z.infer<typeof okResponse>> {
       const card = await resolveCard(ctx, args.cardId);
       // Section gateway: a card in a still-locked section cannot be
-      // voted on, whoever asks — the section opens for everyone at once.
+      // voted on by stakeholders — the section opens for everyone at
+      // once. The organiser is exempt: he can enter and vote in a
+      // locked section while it stays closed to everyone else.
       const openAreas = await getOpenAreas(ctx);
-      if (!isAreaOpen(card.area, openAreas)) throw new Error("This section is not open yet.");
+      if (!isOwner(ctx) && !isAreaOpen(card.area, openAreas)) throw new Error("This section is not open yet.");
       // The answer shape must match the card's form.
       if (args.kind === "option") {
         if (
@@ -870,9 +875,10 @@ export const Actions = {
       const openAreas = await getOpenAreas(ctx);
       const allCards = [...CARDS, ...(await suggestedCardDefs(ctx))];
       const defById = new Map(allCards.map((c) => [c.id, c]));
+      const ownerView = isOwner(ctx);
       const rows = allRows.filter((r) => {
         const card = defById.get(r.cardId);
-        return card !== undefined && isAreaOpen(card.area, openAreas);
+        return card !== undefined && (ownerView || isAreaOpen(card.area, openAreas));
       });
       const voters = new Set<string>();
       for (const row of rows) {
