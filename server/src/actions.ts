@@ -677,7 +677,7 @@ export const Actions = {
       ranking: z.array(z.number().int().min(0).max(16)).nullable().default(null),
       selections: z.array(z.number().int().min(0).max(9)).nullable().default(null),
       matrix: z.array(z.number().int().min(0).max(9).nullable()).max(12).nullable().default(null),
-      numberValue: z.number().positive().max(1_000_000).nullable().default(null),
+      numberValue: z.number().positive().max(100_000_000).nullable().default(null),
       textValue: z.string().trim().min(1).max(2000).nullable().default(null),
     }),
     response: okResponse,

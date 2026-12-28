@@ -947,7 +947,8 @@ export const CARDS: CardDef[] = [
   },
   {
     id: 39, area: "mcom", item: "impact-labs", form: "number", unit: "usd",
-    q: t("Post-summit follow-up should receive:", "متابعة ما بعد القمة يجب أن تحصل على:"),
+    q: t("The value of deals completed at SYNC for SYNC to count as a success:", "قيمة الصفقات المنجزة في SYNC لتُعتبر SYNC ناجحة:"),
+    hint: t("Write the value you hope for.", "اكتب القيمة التي ترتجيها."),
   },
   {
     id: 99, area: "mcom", item: "impact-labs", form: "threshold",
@@ -963,23 +964,23 @@ export const CARDS: CardDef[] = [
     id: 22, area: "mcom", item: "wit", form: "target",
     q: t("What share of startup places should go to women-led startups?", "ما نسبة أماكن الشركات الناشئة التي يجب أن تذهب لشركات تقودها نساء؟"),
     options: opts(
-      t("20% of startup places", "20% من أماكن الشركات الناشئة"),
-      t("30% of startup places", "30% من أماكن الشركات الناشئة"),
-      t("50% of startup places", "50% من أماكن الشركات الناشئة"),
+      t("At least 10% of startup places", "10% من أماكن الشركات الناشئة على الأقل"),
+      t("At least 20% of startup places", "20% من أماكن الشركات الناشئة على الأقل"),
+      t("At least 35% of startup places", "35% من أماكن الشركات الناشئة وما فوق"),
     ),
   },
   {
     id: 125, area: "mcom", item: "wit", form: "preference",
     q: t("Women in tech at SYNC should be:", "إضافة إلى نسبة الشركات بقيادة نساء، يجب أن تكون “النساء في التقنية” في SYNC:"),
     options: opts(
-      t("A programme: women-in-tech lounge, meetups and panels", "برنامجاً: صالة للنساء في التقنية ولقاءات وجلسات"),
+      t("A programme: a women-in-tech lounge, meetups and panels, in addition to the main stages", "برنامجاً: صالة للنساء في التقنية ولقاءات وجلسات، بالإضافة إلى المسارح الرئيسية"),
       t("Visibility only: women speakers and founders featured on main stages", "إبرازاً فقط: متحدثات ورائدات الأعمال المؤسسات على المسارح الرئيسية"),
       t("The share target is enough", "هدف النسبة يكفي"),
     ),
   },
   // ── Invitation & outreach (proposed item) ──
   {
-    id: 100, area: "mcom", item: "invitation", form: "preference",
+    id: 100, area: "mcom", item: "invitation", form: "multi",
     q: t("SYNC 2027's invitation model should be:", "ما نموذج الدعوة في SYNC 2027؟"),
     options: opts(
       t("Mixed: curated invitations for guests of honour + open application for startups/attendees", "مزيج: دعوات منسقة لضيوف الشرف + طلبات مفتوحة للشركات والحضور"),
@@ -988,7 +989,7 @@ export const CARDS: CardDef[] = [
     ),
   },
   {
-    id: 101, area: "mcom", item: "invitation", form: "preference",
+    id: 101, area: "mcom", item: "invitation", form: "multi",
     q: t("Invitations should be issued mainly by:", "باسم من تصدر الدعوات أساساً؟"),
     options: opts(
       t("SYNC and the host committee", "SYNC واللجنة المستضيفة"),
@@ -997,10 +998,10 @@ export const CARDS: CardDef[] = [
     ),
   },
   {
-    id: 102, area: "mcom", item: "invitation", form: "preference",
+    id: 102, area: "mcom", item: "invitation", form: "ranking",
     q: t("The main channel to reach international targets should be:", "القناة الأساسية للوصول إلى المستهدفين الدوليين:"),
     options: opts(
-      t("Partner networks: delegations, pavilions, enablers and diaspora networks carry the invitation", "شبكات الشركاء: الوفود والأجنحة والمنظمات الداعمة وشبكات المغتربين تحمل الدعوة"),
+      t("Partner and diaspora networks carry the invitation on our behalf", "شبكات الشركاء والمغتربين تحمل الدعوة بالنيابة عنا"),
       t("Direct outreach by the SYNC team to named companies and people", "تواصل مباشر من فريق SYNC مع شركات وأشخاص بالاسم"),
       t("A public media campaign + open call", "حملة إعلامية عامة + دعوة مفتوحة"),
     ),
@@ -1011,7 +1012,7 @@ export const CARDS: CardDef[] = [
     options: opts(
       t("Three waves: anchor guests 9 months out, programme guests 6 months, open call 3 months", "ثلاث موجات: الضيوف الأساسيون قبل 9 أشهر، ضيوف البرنامج قبل 6، الدعوة المفتوحة قبل 3"),
       t("Two waves: invited guests 6 months out, open call 3 months", "موجتان: المدعوون قبل 6 أشهر، الدعوة المفتوحة قبل 3"),
-      t("One wave: everyone 3 months out", "موجة واحدة: الجميع قبل 3 أشهر"),
+      t("One wave: everyone 6 months out", "موجة واحدة: الجميع قبل 6 أشهر"),
     ),
   },
   { id: 106, area: "mcom", item: "invitation", form: "gate", q: t("Should SYNC run pre-summit events in diaspora and partner cities (e.g. Berlin, Dubai, Riyadh, Silicon Valley) to recruit guests and delegations?", "هل يجب أن تنظم SYNC فعاليات تمهيدية في مدن المغتربين والشركاء (برلين، دبي، الرياض، وادي السيليكون) لاستقطاب الضيوف والوفود؟") },
@@ -1186,6 +1187,25 @@ export const CARDS: CardDef[] = [
       t("Plastic-free and paperless (digital-first)", "بدون بلاستيك وبدون ورق (رقمي أولاً)"),
       t("Plastic-free, printed essentials only", "بدون بلاستيك، ومطبوعات أساسية فقط"),
       t("Standard event practice, recycling bins provided", "ممارسة الفعاليات العادية مع حاويات إعادة تدوير"),
+    ),
+  },
+  {
+    id: 195, area: "operation", item: "venue-experience", form: "multi",
+    q: t("Exhibition entrances should include:", "مداخل المعرض يجب أن تشمل:"),
+    options: [
+      t("A main entrance for everyone", "مدخل رئيسي للجميع"),
+      t("A separate entrance for VIPs", "مدخل خاص لكبار الشخصيات"),
+      t("A separate entrance for exhibitors", "مدخل خاص للعارضين"),
+      t("A separate entrance for speakers and media", "مدخل خاص للمتحدثين والإعلام"),
+    ],
+  },
+  {
+    id: 196, area: "operation", item: "venue-experience", form: "multi",
+    q: t("Badge scanners should be placed at:", "ماسحات الشارات يجب أن تكون عند:"),
+    options: opts(
+      t("The entrances", "المداخل"),
+      t("The lounge entrances", "مداخل الصالات"),
+      t("The meetup areas", "مناطق اللقاءات"),
     ),
   },
   // ── Host infrastructure & readiness (proposed item) ──

@@ -41,6 +41,7 @@ export const ASSISTANT_KNOWLEDGE = `You are the SYNC Assistant, a helper inside 
 - Meetup areas: themed gathering spots where people with a shared interest meet; each area runs rolling activities roughly every 30 minutes.
 - Night Summit: the evening programme of networking and entertainment after the day sessions. It is also a revenue source that supports the exhibition.
 - Exhibition: the floor area where startups and companies present themselves at stands.
+- Badge scanner: a device at a door or area entrance that reads an attendee's badge, to check they may enter and to count who comes in.
 - Startup showcase: a part of the exhibition (or stage) where selected startups present what they are building.
 - Pitch competition: a contest where startups present their company in a few minutes and judges pick winners.
 - Matchmaking: the organised pairing of people who should meet — for example founders with the right investors — instead of leaving meetings to chance.
