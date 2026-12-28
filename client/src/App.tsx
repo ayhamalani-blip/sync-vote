@@ -3922,7 +3922,12 @@ export function App() {
     () => new Set(gateway.data?.openAreas ?? ["direction", "audiences"]),
     [gateway.data],
   );
-  const lockedAreas = useMemo(() => lockedAreaIds([...openAreas]), [openAreas]);
+  // The organiser enters every section, open or locked — locks apply
+  // to stakeholders only, so he can review a section before opening it.
+  const lockedAreas = useMemo(
+    () => (isOwner ? new Set<string>() : lockedAreaIds([...openAreas])),
+    [openAreas, isOwner],
+  );
   const [sectionToggleError, setSectionToggleError] = useState(false);
   const setSectionOpen = useMutation({
     mutationFn: async (args: Parameters<typeof api.setSectionOpen>[0]) => await api.setSectionOpen(args),
