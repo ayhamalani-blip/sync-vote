@@ -900,7 +900,7 @@ export const CARDS: CardDef[] = [
     hint: t("Free text: network / community name, country, and your connection to it.", "نص حر: اسم الشبكة / المجتمع، البلد، وعلاقتك بها."),
   },
   {
-    id: 118, area: "mcom", item: "experts-abroad", form: "preference",
+    id: 118, area: "mcom", item: "experts-abroad", form: "ranking",
     q: t("Headline speakers should also appear in:", "إضافة إلى حديثهم على المسرح، يجب أن يظهر المتحدثون الرئيسيون في:"),
     options: opts(
       t("A press conference / Q&A right after their talk", "مؤتمر صحفي وأسئلة وأجوبة بعد حديثهم مباشرة"),
@@ -922,27 +922,27 @@ export const CARDS: CardDef[] = [
   {
     id: 35, area: "mcom", item: "impact-labs", form: "threshold",
     q: t("How many deals or MoUs should be signed at SYNC for it to count as a success?", "كم صفقة أو مذكرة تفاهم يجب أن تُوقّع في SYNC لتُعدّ ناجحة؟"),
-    options: opts(t("5 deals / MoUs", "5 صفقات / مذكرات"), t("10 deals / MoUs", "10 صفقات / مذكرات"), t("20 deals / MoUs", "20 صفقة / مذكرة")),
+    options: opts(t("At least 10 deals / MoUs", "10 صفقات / مذكرات على الأقل"), t("At least 25 deals / MoUs", "25 صفقة / مذكرة على الأقل"), t("At least 50 deals / MoUs", "50 صفقة / مذكرة على الأقل")),
   },
   {
     id: 36, area: "mcom", item: "impact-labs", form: "threshold",
     q: t("How many signed deals or MoUs from SYNC meetings should there be by month 6?", "كم صفقة أو مذكرة موقعة من لقاءات SYNC يجب أن تكون بعد 6 أشهر؟"),
-    options: opts(t("1 by month 6", "1 بعد 6 أشهر"), t("3 by month 6", "3 بعد 6 أشهر"), t("5 by month 6", "5 بعد 6 أشهر")),
+    options: opts(t("At least 3 by month 6", "3 على الأقل بعد 6 أشهر"), t("At least 8 by month 6", "8 على الأقل بعد 6 أشهر"), t("At least 15 by month 6", "15 على الأقل بعد 6 أشهر")),
     note: t("Counted only if reported back to SYNC by both sides.", "تُحتسب فقط إذا أبلغ عنها الطرفان لـ SYNC."),
   },
   {
     id: 37, area: "mcom", item: "impact-labs", form: "threshold",
     q: t("How many signed deals or MoUs from SYNC meetings should there be by month 12?", "كم صفقة أو مذكرة موقعة من لقاءات SYNC يجب أن تكون بعد 12 شهراً؟"),
-    options: opts(t("3 by month 12", "3 بعد 12 شهراً"), t("5 by month 12", "5 بعد 12 شهراً"), t("10 by month 12", "10 بعد 12 شهراً")),
+    options: opts(t("At least 6 by month 12", "6 على الأقل بعد 12 شهراً"), t("At least 15 by month 12", "15 على الأقل بعد 12 شهراً"), t("At least 25 by month 12", "25 على الأقل بعد 12 شهراً")),
     note: t("Counted only if reported back to SYNC by both sides.", "تُحتسب فقط إذا أبلغ عنها الطرفان لـ SYNC."),
   },
   {
     id: 38, area: "mcom", item: "impact-labs", form: "preference",
-    q: t("When should SYNC check in on every meeting made at the summit?", "متى يجب أن تتابع SYNC كل لقاء تم في القمة؟"),
+    q: t("When should SYNC follow up on measuring the impact of the summit meetings?", "متى يجب أن تتابع SYNC قياس الأثر للقاءات القمة؟"),
     options: opts(
-      t("At 6 and 12 months", "بعد 6 و12 شهراً"),
-      t("Every 3 months for a year", "كل 3 أشهر لمدة سنة"),
-      t("At 3, 6 and 12 months", "بعد 3 و6 و12 شهراً"),
+      t("No follow-up", "لا متابعة"),
+      t("Every 3 months", "كل 3 أشهر"),
+      t("Every 6 months", "كل 6 أشهر"),
     ),
   },
   {
