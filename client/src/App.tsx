@@ -21,6 +21,7 @@ import {
   PenLine,
   Plus,
   Star,
+  Trash2,
   User,
   Users,
   Wallet,
@@ -152,6 +153,11 @@ const STR_EN = {
     ownerSub: "Each person's progress and answers. Only you, the organiser, can see this.",
     ownerEmpty: "No stakeholders have registered yet.",
     ownerAnsweredOf: (a: number, b: number) => `${a} of ${b} cards answered`,
+    ownerRemove: "Remove this person",
+    ownerRemoveConfirm: (name: string, a: number) =>
+      `Remove ${name}? Their ${a} answer${a === 1 ? "" : "s"} will be deleted too. This cannot be undone.`,
+    ownerRemoveFirst: "The original organiser account can't be removed.",
+    ownerRemoveFailed: "That person could not be removed.",
     cardResults: "How everyone voted",
     noCardVotes: "No votes on this card yet — yours could be the first.",
     notYet: "Not yet",
@@ -295,6 +301,10 @@ const STR_AR: S = {
     ownerSub: "تقدّم كل شخص وإجاباته. لا يرى هذه الصفحة غيرك أنت، المنظّم.",
     ownerEmpty: "لم يسجّل أي صاحب مصلحة بعد.",
     ownerAnsweredOf: (a: number, b: number) => `أجاب على ${a} من ${b} بطاقة`,
+    ownerRemove: "حذف هذا الشخص",
+    ownerRemoveConfirm: (name: string, a: number) => `حذف ${name}؟ ستُحذف إجاباته (${a}) معه نهائياً، ولا يمكن التراجع.`,
+    ownerRemoveFirst: "حساب المنظّم الأصلي لا يمكن حذفه.",
+    ownerRemoveFailed: "تعذّر حذف هذا الشخص.",
     cardResults: "كيف صوّت الجميع",
     noCardVotes: "لا أصوات على هذه البطاقة بعد — قد يكون صوتك الأول.",
     notYet: "ليس بعد",
@@ -3350,8 +3360,28 @@ function Onboarding({
 type OwnerRespondent = ApiResponse<typeof api, "getOwnerOverview">["respondents"][number];
 
 function OwnerView({ lang, s, cards, respondentId }: { lang: Lang; s: S; cards: CardDef[]; respondentId: string }) {
+  const queryClient = useQueryClient();
   const overview = useQuery({ queryKey: ["owner-overview"], queryFn: () => api.getOwnerOverview({ respondentId }) });
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [confirmKey, setConfirmKey] = useState<string | null>(null);
+  const [removeError, setRemoveError] = useState<{ key: string; first: boolean } | null>(null);
+  const ownKey = `d:${respondentId}`;
+  const removePerson = useMutation({
+    mutationFn: async (targetKey: string) => await api.removeRespondent({ respondentId, targetKey }),
+    onSuccess: (_data, targetKey) => {
+      setConfirmKey(null);
+      setRemoveError(null);
+      if (expanded === targetKey) setExpanded(null);
+      queryClient.invalidateQueries({ queryKey: ["owner-overview"] });
+      queryClient.invalidateQueries({ queryKey: ["results"] });
+    },
+    onError: (err, targetKey) => {
+      setRemoveError({
+        key: targetKey,
+        first: String((err as Error)?.message ?? "").includes("original organiser"),
+      });
+    },
+  });
   if (overview.isPending) return <p className="py-10 text-center text-sm text-[var(--dim)]">{s.loading}</p>;
   if (overview.error || !overview.data) {
     return (
@@ -3451,6 +3481,46 @@ function OwnerView({ lang, s, cards, respondentId }: { lang: Lang; s: S; cards: 
                       );
                     })}
                     {person.answered === 0 && <p className="mt-2 text-sm text-[var(--dim)]">{s.noAnswersYet}</p>}
+                    {person.respondentKey !== ownKey && (
+                      <div className="mt-4 border-t border-[var(--border)] pt-3">
+                        {confirmKey === person.respondentKey ? (
+                          <div>
+                            <p className="text-sm font-medium text-[#b3261e]">{s.ownerRemoveConfirm(person.name, person.answered)}</p>
+                            <div className="mt-2 flex gap-2">
+                              <button
+                                type="button"
+                                disabled={removePerson.isPending}
+                                onClick={() => removePerson.mutate(person.respondentKey)}
+                                className="rounded-xl bg-[#b3261e] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+                              >
+                                {s.ownerRemove}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmKey(null)}
+                                className="rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold"
+                              >
+                                {s.cancel}
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setConfirmKey(person.respondentKey);
+                              setRemoveError(null);
+                            }}
+                            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#b3261e]"
+                          >
+                            <Trash2 size={15} aria-hidden /> {s.ownerRemove}
+                          </button>
+                        )}
+                        {removeError?.key === person.respondentKey && (
+                          <p className="mt-2 text-xs text-[#b3261e]">{removeError.first ? s.ownerRemoveFirst : s.ownerRemoveFailed}</p>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
               </li>
