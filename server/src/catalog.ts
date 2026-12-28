@@ -864,6 +864,11 @@ export const CARDS: CardDef[] = [
   },
 
   // ══ AREA 4 — Marketing & Communication ══════════════════════════
+  // ── Expected media team size (Ayham, 2026-12-28: first card of the section) ──
+  {
+    id: 197, area: "mcom", item: "team-size", form: "number", unit: "count",
+    q: t("The expected size of the marketing and communications team?", "الحجم المتوقع لفريق التسويق والتواصل؟"),
+  },
   // ── The Stories That Connect Us ──
   {
     id: 4, area: "mcom", item: "stories-connect", form: "preference",
@@ -1009,7 +1014,7 @@ export const CARDS: CardDef[] = [
   {
     id: 103, area: "mcom", item: "invitation", form: "preference",
     q: t("Invitations should go out in waves:", "توقيت موجات الدعوة؟"),
-    hint: t("In line with your expectations for the size of the media team.", "بما يتناسب مع توقعاتك لحجم الفريق الإعلامي"),
+    hint: t("In line with your expectations for the size of the marketing and communications team.", "بما يتناسب مع توقعاتك لحجم فريق التسويق والتواصل"),
     options: opts(
       t("Three waves: anchor guests 9 months out, programme guests 6 months, open call 3 months", "ثلاث موجات: الضيوف الأساسيون قبل 9 أشهر، ضيوف البرنامج قبل 6، الدعوة المفتوحة قبل 3"),
       t("Two waves: invited guests 6 months out, open call 3 months", "موجتان: المدعوون قبل 6 أشهر، الدعوة المفتوحة قبل 3"),
