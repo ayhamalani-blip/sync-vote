@@ -14,6 +14,7 @@ import { defineAction, z, type ActionsModule, type Ctx } from "@hatch/space-sdk"
 import { eq } from "drizzle-orm";
 import * as schema from "./schema";
 import { CARD_MAP, CARDS, AREAS, SUGGESTED_CARD_BASE, cardOptions, suggestedCardDef, type CardDef } from "./catalog";
+import { ASSISTANT_KNOWLEDGE } from "./assistant-knowledge";
 
 const NOTE_REASONS = ["too-big", "too-small", "wrong-priority", "unclear", "other"] as const;
 
@@ -222,6 +223,145 @@ function gatewayState(openAreas: ReadonlySet<string>): z.infer<typeof gatewayRes
     openAreas: AREAS.filter((a) => openAreas.has(a.id)).map((a) => a.id),
     totalSections: AREAS.length,
   };
+}
+
+// ── SYNC Assistant (askAssistant) ──────────────────────────────────
+// The assistant's knowledge and rules live in assistant-knowledge.ts;
+// here we only add the live context (the card on screen) and call the
+// model. Plain fetch, no SDK: OpenAI when OPENAI_API_KEY is set,
+// Anthropic otherwise when ANTHROPIC_API_KEY is set; ASSISTANT_MODEL
+// overrides the model name for whichever provider is configured.
+
+const ASSISTANT_RATE_LIMIT = 20;
+const ASSISTANT_RATE_WINDOW_MS = 60 * 60 * 1000;
+const assistantHits = new Map<string, number[]>();
+
+function assistantRateLimited(key: string): boolean {
+  const now = Date.now();
+  const hits = (assistantHits.get(key) ?? []).filter((t) => now - t < ASSISTANT_RATE_WINDOW_MS);
+  if (hits.length >= ASSISTANT_RATE_LIMIT) {
+    assistantHits.set(key, hits);
+    return true;
+  }
+  hits.push(now);
+  assistantHits.set(key, hits);
+  return false;
+}
+
+const ASSISTANT_FORM_LINES: Record<CardDef["form"], string> = {
+  gate: "Answer type: one choice — Must have / Nice to have / Not needed (the stakeholder can also answer No view).",
+  preference: "Answer type: single choice (picking one cancels the others), plus a No view option.",
+  target: "Answer type: single choice (picking one cancels the others), plus a No view option.",
+  threshold: "Answer type: single choice (picking one cancels the others), plus a No view option.",
+  expectation: "Answer type: single choice (picking one cancels the others), plus a No view option.",
+  multi: "Answer type: multiple choice — several options can be picked at once, plus a No view option.",
+  ranking: "Answer type: ranking — the stakeholder orders up to three items (1st = 50 points, 2nd = 35, 3rd = 15).",
+  number: "Answer type: a typed number.",
+  open: "Answer type: free text — the stakeholder writes their own answer.",
+  commitment: "Answer type: free text — the stakeholder writes their own answer.",
+  matrix: "Answer type: a pricing matrix — one price is picked per row.",
+};
+
+function assistantCardContext(card: CardDef): string {
+  const area = AREAS.find((a) => a.id === card.area);
+  const lines: string[] = [
+    "The user is currently looking at this card:",
+    `Section: ${area ? `${area.name.en} / ${area.name.ar}` : card.area}`,
+    `Question (English): ${card.q.en}`,
+    `Question (Arabic): ${card.q.ar}`,
+  ];
+  if (card.note) {
+    lines.push(`Short line (English): ${card.note.en}`);
+    lines.push(`Short line (Arabic): ${card.note.ar}`);
+  }
+  if (card.hint) {
+    lines.push(`Hint (English): ${card.hint.en}`);
+    lines.push(`Hint (Arabic): ${card.hint.ar}`);
+  }
+  lines.push(ASSISTANT_FORM_LINES[card.form]);
+  if (card.form === "matrix") {
+    const rows = (card.matrixRows ?? []).map((r) => r.en).join("; ");
+    const cols = (card.matrixCols ?? []).map((c) => `$${c}`).join(", ");
+    if (rows) lines.push(`Matrix rows (one price each): ${rows}`);
+    if (cols) lines.push(`Price columns: ${cols}`);
+  } else if (card.form === "gate" || card.options) {
+    const opts = cardOptions(card);
+    lines.push(`Options (English): ${opts.map((o) => o.en).join(" | ")}`);
+    lines.push(`Options (Arabic): ${opts.map((o) => o.ar).join(" | ")}`);
+  }
+  if (card.unit === "usd") lines.push("The typed number is in US dollars.");
+  if (card.unit === "usdMonth") lines.push("The typed number is in US dollars per month.");
+  if (card.suggestedBy) lines.push(`This card was suggested by a stakeholder (${card.suggestedBy}).`);
+  return lines.join("\n");
+}
+
+async function callAssistantModel(
+  system: string,
+  history: { role: "user" | "assistant"; text: string }[],
+  question: string,
+): Promise<string> {
+  const openAiKey = process.env.OPENAI_API_KEY;
+  const anthropicKey = process.env.ANTHROPIC_API_KEY;
+  const modelOverride = process.env.ASSISTANT_MODEL;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 25_000);
+  try {
+    if (openAiKey) {
+      const res = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${openAiKey}` },
+        body: JSON.stringify({
+          model: modelOverride ?? "gpt-4o-mini",
+          messages: [
+            { role: "system", content: system },
+            ...history.map((m) => ({ role: m.role, content: m.text })),
+            { role: "user", content: question },
+          ],
+          max_tokens: 400,
+          temperature: 0.3,
+        }),
+        signal: controller.signal,
+      });
+      if (!res.ok) throw new Error(`Assistant model call failed (${res.status})`);
+      const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+      const text = data.choices?.[0]?.message?.content?.trim();
+      if (!text) throw new Error("Assistant model returned an empty answer");
+      return text;
+    }
+    if (anthropicKey) {
+      const res = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-api-key": anthropicKey,
+          "anthropic-version": "2023-06-01",
+        },
+        body: JSON.stringify({
+          model: modelOverride ?? "claude-3-5-haiku-latest",
+          system,
+          messages: [
+            ...history.map((m) => ({ role: m.role, content: m.text })),
+            { role: "user", content: question },
+          ],
+          max_tokens: 400,
+          temperature: 0.3,
+        }),
+        signal: controller.signal,
+      });
+      if (!res.ok) throw new Error(`Assistant model call failed (${res.status})`);
+      const data = (await res.json()) as { content?: { type?: string; text?: string }[] };
+      const text = (data.content ?? [])
+        .filter((b) => b.type === "text" && typeof b.text === "string")
+        .map((b) => b.text as string)
+        .join("")
+        .trim();
+      if (!text) throw new Error("Assistant model returned an empty answer");
+      return text;
+    }
+    throw new Error("Assistant is not configured");
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export const Actions = {
@@ -814,6 +954,77 @@ export const Actions = {
         };
       });
       return { voterCount: voters.size, cards };
+    },
+  }),
+
+  askAssistant: defineAction({
+    description:
+      "The SYNC Assistant: answers a stakeholder's question about the card they are currently looking at (cardId is sent automatically by the client) or about summit concepts, in plain words and in the language the question was written in. It explains ONLY — it never recommends an answer and never sees anyone's votes. The model is called server-side with the reviewed knowledge pack (assistant-knowledge.ts) as its system prompt; with no model key configured it returns notConfigured and the client shows a friendly 'not available yet' note instead.",
+    request: z.object({
+      respondentId: z.string().min(8).max(80).optional(),
+      cardId: z.number().int().min(1).max(SUGGESTED_CARD_BASE + 999999).optional(),
+      lang: z.enum(["en", "ar"]),
+      question: z.string().trim().min(1).max(1000),
+      history: z
+        .array(z.object({ role: z.enum(["user", "assistant"]), text: z.string().min(1).max(2000) }))
+        .max(6)
+        .optional(),
+    }),
+    response: z.object({
+      ok: z.boolean(),
+      answer: z.string().nullable(),
+      notConfigured: z.boolean(),
+      rateLimited: z.boolean(),
+      error: z.string().nullable(),
+    }),
+    async handler(
+      ctx: Ctx,
+      args: {
+        respondentId?: string;
+        cardId?: number;
+        lang: "en" | "ar";
+        question: string;
+        history?: { role: "user" | "assistant"; text: string }[];
+      },
+    ): Promise<{
+      ok: boolean;
+      answer: string | null;
+      notConfigured: boolean;
+      rateLimited: boolean;
+      error: string | null;
+    }> {
+      const base = { answer: null, notConfigured: false, rateLimited: false, error: null as string | null };
+      if (!process.env.OPENAI_API_KEY && !process.env.ANTHROPIC_API_KEY) {
+        return { ...base, ok: false, notConfigured: true };
+      }
+      // Simple in-memory rate limit: 20 questions per respondent (or
+      // per viewer / anonymous caller) per hour — enough for a voting
+      // session, tight enough to keep a leaked link from running up
+      // the model bill.
+      const rateKey = args.respondentId ?? (ctx.viewer ? respondentKey(ctx, "") : "anonymous");
+      if (assistantRateLimited(rateKey)) {
+        return { ...base, ok: false, rateLimited: true };
+      }
+      let cardContext = "";
+      if (args.cardId !== undefined) {
+        try {
+          cardContext = assistantCardContext(await resolveCard(ctx, args.cardId));
+        } catch {
+          // An unknown card id never breaks the assistant: it just
+          // answers without a current card.
+          cardContext = "";
+        }
+      }
+      const system =
+        ASSISTANT_KNOWLEDGE +
+        (cardContext ? `\n\n## The card on screen right now\n${cardContext}` : "") +
+        `\n\nThe app interface language right now is ${args.lang === "ar" ? "Arabic" : "English"}; if the language of the user's question is unclear, answer in that language.`;
+      try {
+        const answer = await callAssistantModel(system, (args.history ?? []).slice(-6), args.question);
+        return { ...base, ok: true, answer };
+      } catch {
+        return { ...base, ok: false, error: "failed" };
+      }
     },
   }),
 } satisfies ActionsModule;
