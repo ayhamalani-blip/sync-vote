@@ -19,6 +19,7 @@
 import { Database } from "bun:sqlite";
 import { drizzle } from "drizzle-orm/bun-sqlite";
 import { migrate } from "drizzle-orm/bun-sqlite/migrator";
+import { eq } from "drizzle-orm";
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { Actions } from "./src/actions";
@@ -49,6 +50,31 @@ async function firstRespondentKey(): Promise<string | null> {
     .orderBy(schema.respondents.id)
     .limit(1);
   return rows[0]?.respondentKey ?? null;
+}
+
+// Permanent organiser emails (Ayham's fix, 2026-12-28): a respondent
+// whose registered email is on this list is ALWAYS an organiser,
+// whatever order they registered in — so the organiser can never be
+// locked out by losing the browser that happened to register first.
+// Set OWNER_EMAILS (comma-separated) in the environment to change the
+// list without a code change; the fallback is Ayham's own address.
+const OWNER_EMAILS = new Set(
+  (process.env.OWNER_EMAILS ?? "a.alani@grimmor.com")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean),
+);
+
+async function isOwnerCredential(credential: string): Promise<boolean> {
+  const key = `u:${credential}`;
+  if ((await firstRespondentKey()) === key) return true;
+  const rows = await db
+    .select({ email: schema.respondents.email })
+    .from(schema.respondents)
+    .where(eq(schema.respondents.respondentKey, key))
+    .limit(1);
+  const email = rows[0]?.email?.trim().toLowerCase();
+  return !!email && OWNER_EMAILS.has(email);
 }
 
 function cookieCredential(req: Request): string | null {
@@ -94,14 +120,13 @@ async function makeCtx(req: Request, args: unknown) {
 
   let viewer: unknown;
   if (credential) {
-    const organiserKey = await firstRespondentKey();
     viewer = {
       source: "local",
       authenticated: true,
       spaceSlug: SLUG,
       userId: credential,
       ownerUserId: credential,
-      isOwner: organiserKey !== null && organiserKey === `u:${credential}`,
+      isOwner: await isOwnerCredential(credential),
     };
   }
 
