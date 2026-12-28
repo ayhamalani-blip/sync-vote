@@ -477,6 +477,33 @@ export const Actions = {
     },
   }),
 
+  removeRespondent: defineAction({
+    description:
+      "Organiser only: permanently removes one stakeholder and all of their votes — for clearing duplicate test registrations. The organiser cannot remove their own account, and the very first registered respondent (the original organiser anchor) cannot be removed. Cards the person suggested stay live; they carry the proposer's name as a snapshot.",
+    request: z.object({
+      respondentId: z.string().min(8).max(80),
+      targetKey: z.string().min(8).max(120),
+    }),
+    response: okResponse,
+    async handler(ctx, args): Promise<z.infer<typeof okResponse>> {
+      if (!isOwner(ctx)) throw new Error("Only the organiser can remove a stakeholder.");
+      const db = ctx.db<typeof schema>();
+      const ownKey = await resolveRespondentKey(ctx, args.respondentId);
+      if (args.targetKey === ownKey) throw new Error("You cannot remove your own account.");
+      const first = await db.select().from(schema.respondents).orderBy(schema.respondents.id).limit(1);
+      if (first.length > 0 && first[0].respondentKey === args.targetKey) {
+        throw new Error("The original organiser account cannot be removed.");
+      }
+      await db.delete(schema.votes).where(eq(schema.votes.respondentKey, args.targetKey));
+      await db.delete(schema.respondents).where(eq(schema.respondents.respondentKey, args.targetKey));
+      const credential = args.targetKey.startsWith("d:") ? args.targetKey.slice(2) : args.targetKey;
+      await db
+        .delete(schema.respondentCredentials)
+        .where(eq(schema.respondentCredentials.credential, credential));
+      return { ok: true as const };
+    },
+  }),
+
   castVote: defineAction({
     description:
       "Saves (or replaces) the respondent's answer to one card: a tapped option, a set of selections on a multiple-choice card (an empty set clears the answer), a No view, a ranking of one to three items saved on every tap (an empty ranking clears the answer), a typed number, free text, or a pricing-matrix answer (one price-column index per row, null for a row not yet priced; all null clears the answer). Any note already on the card is kept.",
