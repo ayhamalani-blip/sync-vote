@@ -64,6 +64,12 @@ function cookieCredential(req: Request): string | null {
   return null;
 }
 
+function expiredRespondentCookie(req: Request): string {
+  const secure =
+    req.headers.get("x-forwarded-proto") === "https" || new URL(req.url).protocol === "https:";
+  return `${COOKIE_NAME}=; Path=/; Max-Age=0; SameSite=Lax; HttpOnly${secure ? "; Secure" : ""}`;
+}
+
 function respondentCookie(req: Request, credential: string): string {
   const secure =
     req.headers.get("x-forwarded-proto") === "https" || new URL(req.url).protocol === "https:";
@@ -184,6 +190,7 @@ async function handleAction(req: Request): Promise<Response> {
         ? (result as { respondentId?: string }).respondentId
         : undefined;
   if (presented) headers.set("set-cookie", respondentCookie(req, presented));
+  else if (name === "signOut") headers.set("set-cookie", expiredRespondentCookie(req));
   return new Response(JSON.stringify({ data: result }), { status: 200, headers });
 }
 
