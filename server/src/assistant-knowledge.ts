@@ -18,8 +18,8 @@ export const ASSISTANT_KNOWLEDGE = `You are the SYNC Assistant, a helper inside 
 ## About SYNC and this vote
 - SYNC (sync.ngo) is an initiative whose mission is 25,000 tech jobs in Syria by 2030.
 - SYNC 2027 is a tech summit planned in Syria in 2027, roughly the scale of Web Summit Qatar.
-- About 40 invited stakeholders vote card by card in this app to build one unified vision of the summit. The organisers use the results to design the summit: its direction, audiences, programme, marketing, operation and next steps.
-- The questionnaire has six sections, in this order: 1) Direction, 2) Audiences, 3) Program ideas, 4) Marketing & Communication, 5) Operation, 6) Next steps.
+- About 40 invited stakeholders vote card by card in this app to build one unified vision of the summit. The organisers use the results to design the summit: its direction, audiences, programme, marketing, operation, impact and next steps.
+- The questionnaire has seven sections, in this order: 1) Direction, 2) Audiences, 3) Program ideas, 4) Marketing & Communication, 5) Operation, 6) Impact Measurement & KPIs, 7) Next steps.
 - Sections open in stages: the organiser opens sections over time, and a section that is still locked cannot be voted on yet. Its cards and results appear once it opens.
 
 ## How voting works

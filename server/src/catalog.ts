@@ -1,7 +1,7 @@
 // The SYNC 2027 stakeholder questionnaire — the completed mind map catalog.
 // Structure: the partners' mind map as completed in
 // ~/workspace/your_files/sync2027-mindmap-completed/completed-mindmap.md —
-// 6 areas, 159 static cards: v3.0 Cards 1–77 (wording verbatim from the
+// 7 areas, 170 static cards: v3.0 Cards 1–77 (wording verbatim from the
 // approved questionnaire), proposed Cards 78–132 (wording verbatim from
 // the Web Summit Qatar comparison, §7), new Cards 133–143 (Gap List B,
 // N1–N8, and the later audience batch), and Cards 144–194, the rebuilt
@@ -137,6 +137,17 @@ export const AREAS: AreaDef[] = [
     icon: "building",
   },
   {
+    id: "impact",
+    name: { en: "Impact Measurement & KPIs", ar: "قياس الأثر ومؤشرات الأداء" },
+    sub: {
+      en: "What success means in numbers: jobs, funding, and whether SYNC keeps working after the summit.",
+      ar: "ما معنى النجاح بالأرقام: الوظائف والتمويل، وهل تستمر SYNC في العمل بعد القمة.",
+    },
+    color: "#7c3aed",
+    soft: "#f0eafc",
+    icon: "target",
+  },
+  {
     id: "next",
     name: { en: "Next steps", ar: "الخطوات التالية" },
     sub: {
@@ -192,6 +203,10 @@ export const ITEMS: ItemDef[] = [
   { id: "tickets", area: "operation", proposed: true, name: { en: "Tickets & pricing", ar: "التذاكر والأسعار" } },
   { id: "team", area: "operation", proposed: true, name: { en: "Team, leadership & volunteers", ar: "الفريق والقيادة والمتطوعون" } },
   // ── Next steps ───────────────────────────────────────────────────
+  { id: "define-success", area: "impact", name: { en: "Define success", ar: "تحديد النجاح" } },
+  { id: "real-outcomes", area: "impact", name: { en: "Real outcomes: jobs, meetings, money", ar: "نتائج حقيقية: وظائف ولقاءات ومال" } },
+  { id: "valued-and-present", area: "impact", name: { en: "Valued by attendees, the world present", ar: "تقدير الحضور وحضور العالم" } },
+  { id: "tracking-reporting", area: "impact", name: { en: "Tracking and reporting", ar: "التتبع والنشر" } },
   { id: "framework", area: "next", name: { en: "Rasha: develop the framework", ar: "رشا: تطوير الإطار" } },
   { id: "comment", area: "next", name: { en: "All: comment before next session", ar: "الجميع: التعليق قبل الجلسة التالية" } },
   { id: "portal", area: "next", name: { en: "Idea: SYNC portal as event app", ar: "فكرة: بوابة SYNC كتطبيق للفعالية" } },
@@ -1374,6 +1389,84 @@ export const CARDS: CardDef[] = [
     id: 76, area: "operation", item: "team", form: "open",
     q: t("Nominate up to 3 people or institutions for the host committee.", "رشّح حتى 3 أشخاص أو مؤسسات للجنة المستضيفة."),
     hint: t("Free text: name, institution, and why them — in one line each.", "نص حر: الاسم والمؤسسة والسبب — في سطر واحد لكل ترشيح."),
+  },
+
+  // ══ AREA 6 — Impact Measurement & KPIs (added 2026-12-28, from the approved proposal document) ══
+  {
+    id: 198, area: "impact", item: "define-success", form: "ranking",
+    q: t("Rank SYNC 2027's goals — what should count most when we judge whether SYNC succeeded?", "رتّب أهداف SYNC 2027 — ما الذي يجب أن يهمّ أكثر عندما نحكم إن كانت SYNC ناجحة؟"),
+    options: [
+      t("Jobs created for Syrian talent", "وظائف تُخلق للكفاءات السورية"),
+      t("Deals and partnerships signed", "صفقات وشراكات تُوقَّع"),
+      t("Investment raised by Syrian startups", "استثمارات تجمعها الشركات الناشئة السورية"),
+      t("Syria seen internationally as a tech destination", "سوريا تُرى دولياً كوجهة تقنية"),
+      t("A community that stays active after the summit", "مجتمع يبقى نشطاً بعد القمة"),
+    ],
+  },
+  {
+    id: 199, area: "impact", item: "real-outcomes", form: "preference",
+    q: t("How many jobs should actually be filled within 12 months of SYNC, through connections made at SYNC, for SYNC to be considered successful?", "كم وظيفة يجب أن تُشغل فعلياً خلال 12 شهراً من SYNC، عبر علاقات نشأت في SYNC، لتُعتبر SYNC ناجحة؟"),
+    options: opts(
+      t("At least 250 jobs filled", "على الأقل 250 وظيفة تُشغل"),
+      t("At least 500 jobs filled", "على الأقل 500 وظيفة تُشغل"),
+      t("At least 1,000 jobs filled", "على الأقل 1000 وظيفة تُشغل"),
+    ),
+  },
+  {
+    id: 200, area: "impact", item: "real-outcomes", form: "preference",
+    q: t("What share of the curated 1-to-1 meetings at SYNC should lead to a real second meeting within 90 days?", "ما نسبة اللقاءات الفردية المنظّمة في SYNC التي يجب أن تؤدي إلى لقاء ثانٍ حقيقي خلال 90 يوماً؟"),
+    options: opts(
+      t("At least 10%", "على الأقل 10%"),
+      t("At least 20%", "على الأقل 20%"),
+      t("At least 30%", "على الأقل 30%"),
+    ),
+  },
+  {
+    id: 201, area: "impact", item: "real-outcomes", form: "preference",
+    q: t("How much funding should startups raise within 12 months of SYNC, from investors they first met at SYNC, for SYNC to be considered successful?", "كم تمويل يجب أن تجمعه الشركات الناشئة خلال 12 شهراً من SYNC، من مستثمرين التقتهم أول مرة في SYNC، لتُعتبر SYNC ناجحة؟"),
+    options: opts(
+      t("At least $1 million in total", "على الأقل مليون دولار بالمجموع"),
+      t("At least $5 million in total", "على الأقل 5 ملايين دولار بالمجموع"),
+      t("At least $10 million in total", "على الأقل 10 ملايين دولار بالمجموع"),
+    ),
+  },
+  {
+    id: 202, area: "impact", item: "valued-and-present", form: "preference",
+    q: t("What share of attendees should say they would attend SYNC again and recommend it to a colleague?", "ما نسبة الحضور الذين يجب أن يقولوا إنهم سيحضرون SYNC مجدداً ويوصون بها زميلاً لهم؟"),
+    options: opts(
+      t("At least 70%", "على الأقل 70%"),
+      t("At least 80%", "على الأقل 80%"),
+      t("At least 90%", "على الأقل 90%"),
+    ),
+  },
+  {
+    id: 203, area: "impact", item: "valued-and-present", form: "preference",
+    q: t("What share of SYNC attendees should come from outside Syria?", "ما نسبة حضور SYNC الذين يجب أن يأتوا من خارج سوريا؟"),
+    options: opts(
+      t("At least 15%", "على الأقل 15%"),
+      t("At least 25%", "على الأقل 25%"),
+      t("At least 35%", "على الأقل 35%"),
+    ),
+  },
+  {
+    id: 204, area: "impact", item: "tracking-reporting", form: "preference",
+    q: t("For how long after the summit should SYNC keep measuring the impact of the meetings and connections made at SYNC?", "لأي مدة بعد القمة يجب أن تستمر SYNC في قياس أثر اللقاءات والعلاقات التي نشأت فيها؟"),
+    options: opts(
+      t("6 months after the summit", "6 أشهر بعد القمة"),
+      t("12 months after the summit", "12 شهراً بعد القمة"),
+      t("24 months after the summit", "24 شهراً بعد القمة"),
+    ),
+  },
+  {
+    id: 205, area: "impact", item: "tracking-reporting", form: "multi",
+    q: t("Which impact results should SYNC publish publicly after the summit?", "ما نتائج الأثر التي يجب أن تنشرها SYNC علناً بعد القمة؟"),
+    options: [
+      t("Jobs filled through SYNC", "الوظائف التي شُغلت عبر SYNC"),
+      t("Deals signed and funding raised", "الصفقات الموقعة والتمويل المجموع"),
+      t("Attendance and international share", "الحضور والنسبة الدولية"),
+      t("Attendee satisfaction score", "درجة رضا الحضور"),
+      t("Nothing — keep results internal only", "لا شيء — إبقاء النتائج داخلية فقط"),
+    ],
   },
 
   // ══ AREA 6 — Next steps ═════════════════════════════════════════
