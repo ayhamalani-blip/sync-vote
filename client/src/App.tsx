@@ -199,6 +199,17 @@ const STR_EN = {
     suggestQuestionRequired: "Write the card first.",
     suggestLine: "Short line (optional)",
     suggestLinePlaceholder: "One short line that explains the card.",
+    suggestType: "Card type",
+    suggestTypeGate: "Standard scale — Must have / Nice to have / Not needed",
+    suggestTypeMulti: "Multiple choice",
+    suggestTypeRanking: "Ranking",
+    suggestOptions: "Options",
+    suggestOptionPlaceholder: "Write an option",
+    suggestAddOption: "Add an option",
+    suggestRemoveOption: "Remove option",
+    suggestOptionsRequired: "Write at least two options.",
+    suggestMultiHelp: "Voters can pick more than one option.",
+    suggestRankingHelp: "Voters rank their top three, in order.",
     suggestSubmit: "Add the card for everyone",
     suggestWaitsLocked: "Still locked — the card waits there and opens with the section.",
     suggestedBy: (name: string) => `Suggested by ${name}`,
@@ -357,6 +368,17 @@ const STR_AR: S = {
     suggestQuestionRequired: "اكتب البطاقة أولاً.",
     suggestLine: "سطر قصير (اختياري)",
     suggestLinePlaceholder: "سطر واحد قصير يشرح البطاقة.",
+    suggestType: "نوع البطاقة",
+    suggestTypeGate: "المقياس المعتاد — ضروري / جيد أن يوجد / غير مطلوب",
+    suggestTypeMulti: "اختيار متعدد",
+    suggestTypeRanking: "ترتيب",
+    suggestOptions: "الخيارات",
+    suggestOptionPlaceholder: "اكتب خياراً",
+    suggestAddOption: "أضف خياراً",
+    suggestRemoveOption: "احذف الخيار",
+    suggestOptionsRequired: "اكتب خيارين على الأقل.",
+    suggestMultiHelp: "يمكن للناخبين اختيار أكثر من خيار.",
+    suggestRankingHelp: "يُرتّب الناخبون أهم ثلاثة، بالترتيب.",
     suggestSubmit: "أضف البطاقة للجميع",
     suggestWaitsLocked: "ما زال مقفلاً — البطاقة تنتظر هناك وتُفتح مع المسار.",
     suggestedBy: (name: string) => `اقترحها ${name}`,
@@ -3040,6 +3062,8 @@ function Me({
  * step. A card suggested into a still-locked section is marked as
  * waiting: it becomes votable when the organiser opens that section.
  */
+type SuggestForm = "gate" | "multi" | "ranking";
+
 function SuggestSheet({
   lang,
   s,
@@ -3055,11 +3079,13 @@ function SuggestSheet({
   isSaving: boolean;
   saveFailed: boolean;
   onClose: () => void;
-  onSubmit: (area: string, question: string, line: string) => void;
+  onSubmit: (area: string, question: string, line: string, form: SuggestForm, options: string[]) => void;
 }) {
   const [areaId, setAreaId] = useState<string | null>(null);
   const [question, setQuestion] = useState("");
   const [line, setLine] = useState("");
+  const [form, setForm] = useState<SuggestForm>("gate");
+  const [options, setOptions] = useState<string[]>(["", ""]);
   const [error, setError] = useState("");
   const submit = () => {
     if (!areaId) {
@@ -3070,8 +3096,16 @@ function SuggestSheet({
       setError(s.suggestQuestionRequired);
       return;
     }
+    let cleaned: string[] = [];
+    if (form !== "gate") {
+      cleaned = options.map((o) => o.trim()).filter((o) => o.length > 0);
+      if (cleaned.length < 2) {
+        setError(s.suggestOptionsRequired);
+        return;
+      }
+    }
     setError("");
-    onSubmit(areaId, question.trim(), line.trim());
+    onSubmit(areaId, question.trim(), line.trim(), form, cleaned);
   };
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40 lg:items-center" role="dialog" aria-modal="true" aria-label={s.suggestCard}>
@@ -3136,6 +3170,65 @@ function SuggestSheet({
           onChange={(e) => setQuestion(e.target.value)}
           className="mt-1.5 w-full rounded-xl border border-[var(--border)] px-3.5 py-2.5 text-[15px] font-medium leading-relaxed outline-none focus:border-[var(--accent)]"
         />
+        <label htmlFor="suggest-type" className="mt-4 block text-sm font-semibold">
+          {s.suggestType}
+        </label>
+        <select
+          id="suggest-type"
+          value={form}
+          onChange={(e) => setForm(e.target.value as SuggestForm)}
+          className="mt-1.5 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-[15px] font-medium leading-relaxed outline-none focus:border-[var(--accent)]"
+        >
+          <option value="gate">{s.suggestTypeGate}</option>
+          <option value="multi">{s.suggestTypeMulti}</option>
+          <option value="ranking">{s.suggestTypeRanking}</option>
+        </select>
+
+        {form !== "gate" && (
+          <div className="mt-4">
+            <span className="block text-sm font-semibold">{s.suggestOptions}</span>
+            <p className="mt-1 text-xs leading-relaxed text-[var(--dim)]">
+              {form === "ranking" ? s.suggestRankingHelp : s.suggestMultiHelp}
+            </p>
+            <div className="mt-2 space-y-2">
+              {options.map((option, i) => (
+                <div key={i} className="flex items-center gap-2">
+                  <input
+                    value={option}
+                    maxLength={80}
+                    onChange={(e) =>
+                      setOptions((prev) => prev.map((o, j) => (j === i ? e.target.value : o)))
+                    }
+                    placeholder={s.suggestOptionPlaceholder}
+                    aria-label={`${s.suggestOptions} ${i + 1}`}
+                    className="min-w-0 flex-1 rounded-xl border border-[var(--border)] px-3.5 py-2.5 text-[15px] leading-relaxed outline-none focus:border-[var(--accent)]"
+                  />
+                  {options.length > 2 && (
+                    <button
+                      type="button"
+                      aria-label={s.suggestRemoveOption}
+                      onClick={() => setOptions((prev) => prev.filter((_, j) => j !== i))}
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--space-surface-alt)]"
+                    >
+                      <X size={16} />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+            {options.length < 6 && (
+              <button
+                type="button"
+                onClick={() => setOptions((prev) => [...prev, ""])}
+                className="mt-2 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] px-3.5 py-2 text-sm font-medium"
+              >
+                <Plus size={15} />
+                {s.suggestAddOption}
+              </button>
+            )}
+          </div>
+        )}
+
         <label htmlFor="suggest-line" className="mt-4 block text-sm font-semibold">
           {s.suggestLine}
         </label>
@@ -4144,8 +4237,8 @@ export function App() {
           isSaving={suggestCardMutation.isPending}
           saveFailed={suggestError}
           onClose={() => setSuggestOpen(false)}
-          onSubmit={(area, question, line) =>
-            suggestCardMutation.mutate({ respondentId: rid, area, question, line })
+          onSubmit={(area, question, line, form, options) =>
+            suggestCardMutation.mutate({ respondentId: rid, area, question, line, form, options })
           }
         />
       )}
