@@ -1662,12 +1662,17 @@ function Flow({
   };
 
   // ── Card-to-card movement ────────────────────────────────────────
-  // NO swipe or trackpad-gesture navigation (Ayham, 2026-12-27): a
-  // finger swipe or a horizontal touchpad swipe must never flip the
-  // card away. Moving between cards happens only through the explicit
-  // Next/Back buttons, the desktop arrow keys, and the area/dashboard
-  // navigation. The buttons animate the same slide transition the
-  // swipe used to trigger; voting never moves the card on its own.
+  // Finger swipe navigation (Ayham reversed his 2026-12-27 no-swipe
+  // call on 2026-12-28 and asked for it back): a horizontal finger
+  // swipe flips the card — left for next, right for previous, the same
+  // directions the slide animation and the arrow keys already use.
+  // The guards keep the gesture safe: vertical-dominant drags stay
+  // page scrolls, drags that start on a control (slider, field,
+  // button, drag handle) never engage, the card follows the finger
+  // only past a clear horizontal threshold, and a short drag springs
+  // back instead of flipping. The Next/Back buttons, the desktop
+  // arrow keys and the area/dashboard navigation keep working;
+  // voting never moves the card on its own.
   const cardWrapRef = useRef<HTMLDivElement>(null);
   const animBusyRef = useRef(false);
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -1723,6 +1728,60 @@ function Flow({
   const goTo = (index: number) => {
     if (index === pos) return;
     slideTo(index, index > pos ? 1 : -1);
+  };
+
+  // ── Finger swipe (see the movement note above) ───────────────────
+  const swipeRef = useRef<{ x: number; y: number; live: boolean; engaged: boolean } | null>(null);
+  const onCardTouchStart = (e: React.TouchEvent) => {
+    if (animBusyRef.current || e.touches.length !== 1) {
+      swipeRef.current = null;
+      return;
+    }
+    const t = e.target as HTMLElement | null;
+    if (t?.closest('input, textarea, select, button, [data-no-swipe]')) {
+      swipeRef.current = null;
+      return;
+    }
+    const touch = e.touches[0];
+    swipeRef.current = { x: touch.clientX, y: touch.clientY, live: true, engaged: false };
+  };
+  const onCardTouchMove = (e: React.TouchEvent) => {
+    const st = swipeRef.current;
+    if (!st?.live || e.touches.length !== 1) return;
+    const touch = e.touches[0];
+    const dx = touch.clientX - st.x;
+    const dy = touch.clientY - st.y;
+    if (!st.engaged) {
+      if (Math.abs(dx) < 12) return;
+      if (Math.abs(dy) > Math.abs(dx)) {
+        // A vertical-dominant drag is a page scroll, never a swipe.
+        st.live = false;
+        return;
+      }
+      st.engaged = true;
+      setCardAnim(false);
+    }
+    if (reducedMotion) return;
+    const pastStart = pos === 0 && dx > 0;
+    const pastEnd = pos === visible.length - 1 && dx < 0;
+    setCardOffset(pastStart || pastEnd ? dx * 0.35 : dx);
+  };
+  const onCardTouchEnd = (e: React.TouchEvent) => {
+    const st = swipeRef.current;
+    swipeRef.current = null;
+    if (!st?.live || !st.engaged) return;
+    const dx = e.changedTouches[0].clientX - st.x;
+    if (dx <= -70 && pos < visible.length - 1) {
+      setCardOffset(0);
+      slideTo(pos + 1, 1);
+    } else if (dx >= 70 && pos > 0) {
+      setCardOffset(0);
+      slideTo(pos - 1, -1);
+    } else {
+      setCardAnim(true);
+      setCardOffset(0);
+      later(() => setCardAnim(false), 220);
+    }
   };
   // Voting stays on the same card (Ayham's request): the chosen option
   // stays highlighted, the stats update in place, and the voter can change
@@ -1839,7 +1898,14 @@ function Flow({
         </button>
       </div>
 
-      <div ref={cardWrapRef} className="mt-4 overflow-x-clip">
+      <div
+        ref={cardWrapRef}
+        className="mt-4 overflow-x-clip"
+        onTouchStart={onCardTouchStart}
+        onTouchMove={onCardTouchMove}
+        onTouchEnd={onCardTouchEnd}
+        onTouchCancel={onCardTouchEnd}
+      >
       <section
         className="relative rounded-[var(--radius)] bg-[var(--surface)] p-5 shadow-sm"
         style={{
