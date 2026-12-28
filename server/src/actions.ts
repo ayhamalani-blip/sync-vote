@@ -241,6 +241,7 @@ export const Actions = {
     request: z.object({
       area: z.enum(AREAS.map((a) => a.id) as [string, ...string[]]),
       open: z.boolean(),
+      respondentId: z.string().min(8).max(80).optional(),
     }),
     response: gatewayResponse,
     async handler(ctx, args): Promise<z.infer<typeof gatewayResponse>> {
@@ -373,17 +374,40 @@ export const Actions = {
 
   registerProfile: defineAction({
     description:
-      "Saves the respondent's name and email from the single onboarding screen, linked to their respondent key so every vote they cast is attributable to them. No password is involved.",
+      "Saves the respondent's name and email from the single onboarding screen, linked to their respondent key so every vote they cast is attributable to them. No password is involved. The email is the identity key: if a respondent already exists under the same email (entered before, on another device or browser), this device adopts that respondent — the response carries their original respondent id as adoptedRespondentId and the client switches to it, so the person's earlier votes are simply there. Otherwise adoptedRespondentId is null.",
     request: z.object({
       respondentId: z.string().min(8).max(80),
       name: z.string().trim().min(1).max(120),
       email: z.string().trim().email().max(200),
     }),
-    response: okResponse,
-    async handler(ctx, args): Promise<z.infer<typeof okResponse>> {
+    response: z.object({ ok: z.literal(true), adoptedRespondentId: z.string().nullable() }),
+    async handler(ctx, args) {
       const db = ctx.db<typeof schema>();
       const key = await resolveRespondentKey(ctx, args.respondentId);
       const now = new Date();
+      // Email is the identity key: an existing respondent under the same
+      // email (any casing) is the same person returning on a new device
+      // or browser. Adopt that respondent instead of creating a second
+      // one. Only a `u:` key can be adopted — presenting its credential
+      // must reproduce the same key.
+      const everyone = await db.select().from(schema.respondents);
+      const existing = everyone.find(
+        (r: { respondentKey: string; email: string }) =>
+          r.respondentKey !== key && r.email.trim().toLowerCase() === args.email.toLowerCase(),
+      );
+      if (existing && existing.respondentKey.startsWith("u:")) {
+        const adoptedId = existing.respondentKey.slice(2);
+        await db
+          .insert(schema.respondentCredentials)
+          .values({ credential: adoptedId, createdAt: now })
+          .onConflictDoNothing();
+        await db
+          .update(schema.respondents)
+          .set({ name: args.name, email: args.email, updatedAt: now })
+          .where(eq(schema.respondents.respondentKey, existing.respondentKey));
+        ctx.invalidateQueries();
+        return { ok: true as const, adoptedRespondentId: adoptedId };
+      }
       await db
         .insert(schema.respondents)
         .values({ respondentKey: key, name: args.name, email: args.email, createdAt: now, updatedAt: now })
@@ -392,6 +416,16 @@ export const Actions = {
           set: { name: args.name, email: args.email, updatedAt: now },
         });
       ctx.invalidateQueries();
+      return { ok: true as const, adoptedRespondentId: null };
+    },
+  }),
+
+  signOut: defineAction({
+    description:
+      "Signs this device out: the standalone server expires the identity cookie on this response. The client also discards its stored credential, so the next visit starts at the onboarding screen — entering the same email there adopts the respondent and their votes again.",
+    request: z.object({}),
+    response: okResponse,
+    async handler(): Promise<z.infer<typeof okResponse>> {
       return { ok: true as const };
     },
   }),
@@ -399,7 +433,7 @@ export const Actions = {
   getOwnerOverview: defineAction({
     description:
       "Organiser only: lists every named stakeholder with their completion progress and their per-card answers, so the organiser can see who voted what.",
-    request: z.object({}),
+    request: z.object({ respondentId: z.string().min(8).max(80).optional() }),
     response: z.object({
       respondents: z.array(
         z.object({
