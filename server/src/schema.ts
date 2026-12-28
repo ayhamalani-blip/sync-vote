@@ -75,7 +75,11 @@ export const appState = sqliteTable("app_state", {
 // step — in the section (area) its proposer chose, and carries the
 // proposer's name (snapshotted from their profile at creation). Its
 // app-wide card id is SUGGESTED_CARD_BASE + id (see catalog.ts); votes
-// on it are ordinary rows in `votes` under that id.
+// on it are ordinary rows in `votes` under that id. The proposer also
+// picks the card's form: "gate" (the standard Must have / Nice to have
+// / Not needed scale, the default), "multi" (multiple choice) or
+// "ranking"; for the latter two, `options` holds the proposer's own
+// option texts as a JSON array of strings (null for gate cards).
 export const suggestedCards = sqliteTable("suggested_cards", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   respondentKey: text("respondent_key").notNull(),
@@ -83,6 +87,8 @@ export const suggestedCards = sqliteTable("suggested_cards", {
   area: text("area").notNull(),
   question: text("question").notNull(),
   line: text("line"),
+  form: text("form").notNull().default("gate"),
+  options: text("options"),
   createdAt: integer("created_at", { mode: "timestamp_ms" })
     .notNull()
     .$defaultFn(() => new Date()),

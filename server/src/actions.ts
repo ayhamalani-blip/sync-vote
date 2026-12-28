@@ -412,7 +412,7 @@ export const Actions = {
 
   getSuggestedCards: defineAction({
     description:
-      "Lists every card stakeholders have suggested (raw rows: id, section, text, optional short line, proposer name): each one is already live in the section its proposer chose (there is no approval step), as a gate card carrying the proposer's name. The client turns each row into a card with the catalog's suggestedCardDef.",
+      "Lists every card stakeholders have suggested (raw rows: id, section, text, optional short line, proposer name, the form the proposer picked, and — for multiple-choice and ranking cards — the proposer's options as a JSON array of strings): each one is already live in the section its proposer chose (there is no approval step), carrying the proposer's name. The client turns each row into a card with the catalog's suggestedCardDef.",
     request: z.object({}),
     response: z.object({
       cards: z.array(
@@ -422,6 +422,8 @@ export const Actions = {
           question: z.string(),
           line: z.string().nullable(),
           proposerName: z.string(),
+          form: z.string(),
+          options: z.string().nullable(),
         }),
       ),
     }),
@@ -436,6 +438,8 @@ export const Actions = {
             question: r.question,
             line: r.line,
             proposerName: r.proposerName,
+            form: r.form,
+            options: r.options,
           }))
           .sort((a, b) => a.id - b.id),
       };
@@ -444,12 +448,14 @@ export const Actions = {
 
   suggestCard: defineAction({
     description:
-      "Creates a new card suggested by a stakeholder: the proposer must choose which section it belongs to, and the card goes live immediately for everyone to vote on — no organiser approval step. A card suggested into a still-locked section waits there and becomes votable when the organiser opens that section. The card carries the proposer's registered name.",
+      "Creates a new card suggested by a stakeholder: the proposer must choose which section it belongs to, and the card goes live immediately for everyone to vote on — no organiser approval step. A card suggested into a still-locked section waits there and becomes votable when the organiser opens that section. The card carries the proposer's registered name. The proposer also picks the card's form: the standard gate scale (the default), multiple choice, or ranking — the latter two carry two to six options written by the proposer, and from then on the card votes and aggregates exactly like a catalog card of the same form.",
     request: z.object({
       respondentId: z.string().min(8).max(80),
       area: z.enum(AREAS.map((a) => a.id) as [string, ...string[]]),
       question: z.string().trim().min(1).max(200),
       line: z.string().trim().max(200).default(""),
+      form: z.enum(["gate", "multi", "ranking"]).default("gate"),
+      options: z.array(z.string().trim().min(1).max(80)).max(6).default([]),
     }),
     response: suggestResponse,
     async handler(ctx, args): Promise<z.infer<typeof suggestResponse>> {
@@ -461,6 +467,17 @@ export const Actions = {
         .where(eq(schema.respondents.respondentKey, key));
       const profile = profiles[0];
       if (!profile) throw new Error("Register your name before suggesting a card.");
+      if (args.form === "gate" && args.options.length > 0) {
+        throw new Error("A standard-scale card takes no options.");
+      }
+      if (args.form !== "gate") {
+        if (args.options.length < 2) {
+          throw new Error("A multiple-choice or ranking card needs at least two options.");
+        }
+        if (new Set(args.options).size !== args.options.length) {
+          throw new Error("Options must be distinct.");
+        }
+      }
       const inserted = await db
         .insert(schema.suggestedCards)
         .values({
@@ -469,6 +486,8 @@ export const Actions = {
           area: args.area,
           question: args.question,
           line: args.line ? args.line : null,
+          form: args.form,
+          options: args.form === "gate" ? null : JSON.stringify(args.options),
           createdAt: new Date(),
         })
         .returning({ id: schema.suggestedCards.id });

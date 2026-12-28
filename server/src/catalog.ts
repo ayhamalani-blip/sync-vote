@@ -1428,10 +1428,15 @@ export const OPTION_VALUES: Record<number, [number, number, number]> = {
  * Stakeholder-suggested cards live in the database, not in CARDS. Their
  * app-wide card id is SUGGESTED_CARD_BASE + the row id, far above every
  * static card id, so a suggested card can never collide with — or be
- * mistaken for — a catalog card. A suggested card is a gate card (Must
- * have / Nice to have / Not needed, plus No view) in the section its
- * proposer chose, carrying the proposer's name; the text is the
- * proposer's own words, shown as written in both languages.
+ * mistaken for — a catalog card. A suggested card sits in the section
+ * its proposer chose, carrying the proposer's name; the text is the
+ * proposer's own words, shown as written in both languages. Its form
+ * is the one its proposer picked: a gate card (Must have / Nice to
+ * have / Not needed, plus No view) by default, or a multiple-choice or
+ * ranking card over the proposer's own options — encoded exactly like
+ * a catalog card of the same form, so voting and aggregation treat it
+ * identically. Rows written before the form existed carry no form and
+ * read as gate cards.
  */
 export const SUGGESTED_CARD_BASE = 100000;
 
@@ -1441,14 +1446,34 @@ export function suggestedCardDef(row: {
   question: string;
   line: string | null;
   proposerName: string;
+  form?: string | null;
+  options?: string | null;
 }): CardDef {
   const text: BiText = { en: row.question, ar: row.question };
+  let form: CardForm = "gate";
+  let options: BiText[] | undefined;
+  if (row.form === "multi" || row.form === "ranking") {
+    let parsed: unknown = null;
+    try {
+      parsed = row.options ? JSON.parse(row.options) : null;
+    } catch {
+      parsed = null;
+    }
+    if (Array.isArray(parsed)) {
+      const texts = parsed.filter((o): o is string => typeof o === "string" && o.trim().length > 0);
+      if (texts.length >= 2) {
+        form = row.form;
+        options = texts.map((o) => ({ en: o, ar: o }));
+      }
+    }
+  }
   return {
     id: SUGGESTED_CARD_BASE + row.id,
     area: row.area,
     item: `suggested-${row.area}`,
-    form: "gate",
+    form,
     q: text,
+    options,
     note: row.line ? { en: row.line, ar: row.line } : undefined,
     suggestedBy: row.proposerName,
   };
