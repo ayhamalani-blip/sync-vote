@@ -1731,19 +1731,33 @@ function Flow({
   };
 
   // ── Finger swipe (see the movement note above) ───────────────────
+  // The answer options are full-width buttons covering most of the
+  // card, so a swipe must be allowed to START on a button — what
+  // protects the vote is the click suppression below: once a drag
+  // has engaged as a swipe, the click the finger release would
+  // otherwise fire on that button is swallowed, so a swipe never
+  // also votes. Fields and sliders keep their own gestures.
   const swipeRef = useRef<{ x: number; y: number; live: boolean; engaged: boolean } | null>(null);
+  const swipeSuppressAt = useRef(0);
   const onCardTouchStart = (e: React.TouchEvent) => {
     if (animBusyRef.current || e.touches.length !== 1) {
       swipeRef.current = null;
       return;
     }
     const t = e.target as HTMLElement | null;
-    if (t?.closest('input, textarea, select, button, [data-no-swipe]')) {
+    if (t?.closest('input, textarea, select, [data-no-swipe]')) {
       swipeRef.current = null;
       return;
     }
     const touch = e.touches[0];
     swipeRef.current = { x: touch.clientX, y: touch.clientY, live: true, engaged: false };
+  };
+  const onCardClickCapture = (e: React.MouseEvent) => {
+    if (Date.now() - swipeSuppressAt.current < 400) {
+      swipeSuppressAt.current = 0;
+      e.preventDefault();
+      e.stopPropagation();
+    }
   };
   const onCardTouchMove = (e: React.TouchEvent) => {
     const st = swipeRef.current;
@@ -1770,6 +1784,7 @@ function Flow({
     const st = swipeRef.current;
     swipeRef.current = null;
     if (!st?.live || !st.engaged) return;
+    swipeSuppressAt.current = Date.now();
     const dx = e.changedTouches[0].clientX - st.x;
     if (dx <= -70 && pos < visible.length - 1) {
       setCardOffset(0);
@@ -1905,6 +1920,7 @@ function Flow({
         onTouchMove={onCardTouchMove}
         onTouchEnd={onCardTouchEnd}
         onTouchCancel={onCardTouchEnd}
+        onClickCapture={onCardClickCapture}
       >
       <section
         className="relative rounded-[var(--radius)] bg-[var(--surface)] p-5 shadow-sm"
