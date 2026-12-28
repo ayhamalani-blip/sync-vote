@@ -122,6 +122,7 @@ const STR_EN = {
     derivedCapacityLargest: "The largest available venue",
     derivedWaiting: "Appears once the size, founder and meeting cards have votes.",
     meTitle: "My votes",
+    signOut: "Log out",
     meSub: "Your own answers — tap any card to change it. Votes are changeable anytime.",
     statAnswered: "Answered",
     statNoView: "No view",
@@ -137,6 +138,7 @@ const STR_EN = {
     order: "Your ranking",
     onboardTitle: "Before you start",
     onboardIntro: "Just your name and email — no password, nothing else.",
+    onboardReturning: "Been here before? Enter the same email and your earlier answers come back — on any device.",
     nameLabel: "Full name",
     emailLabel: "Email",
     namePlaceholder: "Your name",
@@ -263,6 +265,7 @@ const STR_AR: S = {
     derivedCapacityLargest: "أكبر مكان متاح",
     derivedWaiting: "تظهر بعد التصويت على بطاقات الحجم ورواد الأعمال المؤسسين واللقاءات.",
     meTitle: "تصويتي",
+    signOut: "تسجيل الخروج",
     meSub: "إجاباتك الخاصة — اضغط أي بطاقة لتغييرها. يمكنك تغيير صوتك في أي وقت.",
     statAnswered: "تمت الإجابة",
     statNoView: "لا رأي",
@@ -278,6 +281,7 @@ const STR_AR: S = {
     order: "ترتيبك",
     onboardTitle: "قبل أن تبدأ",
     onboardIntro: "اسمك وإيميلك فقط — بلا كلمة سر وبلا أي شيء آخر.",
+    onboardReturning: "دخلت من قبل؟ اكتب نفس الإيميل وبترجع لك إجاباتك السابقة — من أي جهاز.",
     nameLabel: "الاسم الكامل",
     emailLabel: "البريد الإلكتروني",
     namePlaceholder: "اكتب اسمك",
@@ -373,6 +377,15 @@ function storeRespondentId(id: string) {
   } catch {
     // storage unavailable; the credential simply won't persist
   }
+}
+
+// Profile-avatar initials: the first letter of the first and last words
+// of the person's name (a single-word name gives its first two letters).
+function initialsOf(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return ((parts[0][0] ?? "") + (parts[parts.length - 1][0] ?? "")).toUpperCase();
 }
 
 function getInitialLang(): Lang {
@@ -2734,6 +2747,9 @@ function Me({
   onToggleSection,
   onJump,
   onSuggest,
+  profileName,
+  profileEmail,
+  onSignOut,
 }: {
   lang: Lang;
   s: S;
@@ -2748,6 +2764,9 @@ function Me({
   onToggleSection: (areaId: string, open: boolean) => void;
   onJump: (areaId: string, cardId: number) => void;
   onSuggest: () => void;
+  profileName: string;
+  profileEmail: string;
+  onSignOut: () => void;
 }) {
   const mine = cards.map((card) => ({ card, vote: answers.get(card.id) })).filter(
     (x): x is { card: CardDef; vote: MyVote } => !!x.vote && x.vote.kind !== "none",
@@ -2759,6 +2778,23 @@ function Me({
     <div>
       <h1 className="text-2xl font-semibold">{s.meTitle}</h1>
       <p className="mt-1 text-sm text-[var(--dim)]">{s.meSub}</p>
+
+      <div className="mt-5 flex items-center gap-3 rounded-[var(--radius)] bg-[var(--surface)] p-4 shadow-sm">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-sm font-bold text-white" aria-hidden>
+          {initialsOf(profileName)}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[15px] font-semibold">{profileName}</span>
+          <span className="block truncate text-xs text-[var(--dim)]">{profileEmail}</span>
+        </span>
+        <button
+          type="button"
+          onClick={onSignOut}
+          className="shrink-0 rounded-xl border border-[var(--border)] px-3.5 py-2 text-sm font-semibold text-[var(--dim)]"
+        >
+          {s.signOut}
+        </button>
+      </div>
 
       {isOwner && (
         <div className="mt-5">
@@ -3160,6 +3196,7 @@ function Onboarding({
       <section className="rounded-[var(--radius)] bg-[var(--surface)] p-6 shadow-sm">
         <h1 className="text-2xl font-semibold leading-snug">{s.onboardTitle}</h1>
         <p className="mt-2 text-sm leading-relaxed text-[var(--dim)]">{s.onboardIntro}</p>
+        <p className="mt-1.5 text-sm leading-relaxed text-[var(--dim)]">{s.onboardReturning}</p>
 
         <div className="mt-6">
           <label className="block text-sm font-medium" htmlFor="onboard-name">
@@ -3230,8 +3267,8 @@ function Onboarding({
 
 type OwnerRespondent = ApiResponse<typeof api, "getOwnerOverview">["respondents"][number];
 
-function OwnerView({ lang, s, cards }: { lang: Lang; s: S; cards: CardDef[] }) {
-  const overview = useQuery({ queryKey: ["owner-overview"], queryFn: () => api.getOwnerOverview({}) });
+function OwnerView({ lang, s, cards, respondentId }: { lang: Lang; s: S; cards: CardDef[]; respondentId: string }) {
+  const overview = useQuery({ queryKey: ["owner-overview"], queryFn: () => api.getOwnerOverview({ respondentId }) });
   const [expanded, setExpanded] = useState<string | null>(null);
   if (overview.isPending) return <p className="py-10 text-center text-sm text-[var(--dim)]">{s.loading}</p>;
   if (overview.error || !overview.data) {
@@ -3506,12 +3543,38 @@ export function App() {
   const registerProfile = useMutation({
     mutationFn: async (args: Parameters<typeof api.registerProfile>[0]) => await api.registerProfile(args),
     onError: () => setProfileError(s.saveFailed),
-    onSuccess: () => {
+    onSuccess: (data) => {
       setProfileError("");
+      // Returning on a new device or browser with the same email: the
+      // server adopted the earlier respondent — switch this device to
+      // that credential so the person's existing votes are theirs again.
+      const adopted = data?.adoptedRespondentId;
+      if (adopted && adopted !== rid) {
+        storeRespondentId(adopted);
+        setRespondentId(adopted);
+      }
       queryClient.invalidateQueries({ queryKey: ["profile", rid] });
       queryClient.invalidateQueries({ queryKey: ["owner-overview"] });
     },
   });
+
+  const handleSignOut = async () => {
+    // The server expires the identity cookie; the stored credential is
+    // discarded here. Reloading starts the app fresh at the onboarding
+    // screen, where entering the same email adopts this respondent (and
+    // their votes) again.
+    try {
+      await api.signOut({});
+    } catch {
+      // best effort — the local discard below is what signs this device out
+    }
+    try {
+      localStorage.removeItem(RESPONDENT_KEY);
+    } catch {
+      // storage unavailable; nothing more this device can do
+    }
+    window.location.reload();
+  };
 
   const handlers: VoteHandlers = {
     option: (cardId, optionIndex) => castVote.mutate({ respondentId: rid, cardId, kind: "option", optionIndex }),
@@ -3563,7 +3626,6 @@ export function App() {
     { id: "home", label: s.home, Icon: Home },
     { id: "vote", label: s.vote, Icon: ListChecks },
     { id: "results", label: s.results, Icon: BarChart3 },
-    { id: "me", label: s.me, Icon: User },
     ...(isOwner ? [{ id: "owner" as Tab, label: s.ownerTab, Icon: Users }] : []),
   ];
 
@@ -3600,6 +3662,7 @@ export function App() {
               })}
             </nav>
           )}
+          <div className="flex items-center gap-2">
           <div className="flex rounded-full bg-[var(--surface)] p-1 shadow-sm" role="group" aria-label="Language">
             {(["en", "ar"] as Lang[]).map((l) => (
               <button
@@ -3614,6 +3677,20 @@ export function App() {
                 {l === "en" ? "EN" : "عربي"}
               </button>
             ))}
+          </div>
+          {hasProfile && (
+            <button
+              type="button"
+              onClick={() => navTo("me")}
+              aria-label={s.me}
+              aria-current={tab === "me" ? "page" : undefined}
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-sm font-bold text-white shadow-sm ${
+                tab === "me" ? "ring-2 ring-[var(--accent-deep)] ring-offset-2 ring-offset-[var(--bg)]" : ""
+              }`}
+            >
+              {initialsOf(profile.data?.profile?.name ?? "")}
+            </button>
+          )}
           </div>
         </div>
       </header>
@@ -3653,7 +3730,7 @@ export function App() {
         ) : tab === "results" ? (
           <Results lang={lang} s={s} cards={allCards} lockedAreas={lockedAreas} />
         ) : tab === "owner" && isOwner ? (
-          <OwnerView lang={lang} s={s} cards={allCards} />
+          <OwnerView lang={lang} s={s} cards={allCards} respondentId={rid} />
         ) : tab === "me" ? (
           <Me
             lang={lang}
@@ -3666,9 +3743,12 @@ export function App() {
             openAreas={openAreas}
             togglingArea={togglingArea}
             toggleFailed={sectionToggleError}
-            onToggleSection={(areaId, open) => setSectionOpen.mutate({ area: areaId, open })}
+            onToggleSection={(areaId, open) => setSectionOpen.mutate({ area: areaId, open, respondentId: rid })}
             onJump={openArea}
             onSuggest={() => setSuggestOpen(true)}
+            profileName={profile.data?.profile?.name ?? ""}
+            profileEmail={profile.data?.profile?.email ?? ""}
+            onSignOut={handleSignOut}
           />
         ) : (
           <Dashboard
@@ -3689,7 +3769,7 @@ export function App() {
 
       {hasProfile && (
       <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-[var(--border)] bg-[var(--surface)] pb-safe lg:hidden" aria-label="Main">
-        <div className={`mx-auto grid max-w-2xl ${navItems.length === 5 ? "grid-cols-5" : "grid-cols-4"}`}>
+        <div className="mx-auto grid max-w-2xl" style={{ gridTemplateColumns: `repeat(${navItems.length}, minmax(0, 1fr))` }}>
           {navItems.map(({ id, label, Icon }) => {
             const active = tab === id;
             return (
