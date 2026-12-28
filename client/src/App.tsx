@@ -18,8 +18,10 @@ import {
   ListChecks,
   Lock,
   Megaphone,
+  MessageCircle,
   PenLine,
   Plus,
+  Send,
   Star,
   Trash2,
   User,
@@ -200,6 +202,17 @@ const STR_EN = {
     suggestSubmit: "Add the card for everyone",
     suggestWaitsLocked: "Still locked — the card waits there and opens with the section.",
     suggestedBy: (name: string) => `Suggested by ${name}`,
+    assistantTitle: "SYNC Assistant",
+    assistantOpen: "Ask the SYNC Assistant",
+    assistantAbout: (title: string) => `You're asking about: ${title}`,
+    assistantGreeting:
+      "Hi! I can explain any card or summit idea in plain words — what it means and what it is asking. I can't tell you how to vote; that choice is yours.",
+    assistantPlaceholder: "Ask about this card…",
+    assistantSend: "Send",
+    assistantThinking: "Thinking…",
+    assistantNotConfigured: "The assistant isn't available yet — it will be switched on soon. If a card is unclear, please ask the organisers.",
+    assistantRateLimited: "You've asked a lot of questions in a short time — please wait a little and try again.",
+    assistantFailed: "Something went wrong — please try again.",
 };
 
 type S = typeof STR_EN;
@@ -347,6 +360,17 @@ const STR_AR: S = {
     suggestSubmit: "أضف البطاقة للجميع",
     suggestWaitsLocked: "ما زال مقفلاً — البطاقة تنتظر هناك وتُفتح مع المسار.",
     suggestedBy: (name: string) => `اقترحها ${name}`,
+    assistantTitle: "مساعد SYNC",
+    assistantOpen: "اسأل مساعد SYNC",
+    assistantAbout: (title: string) => `أنت تسأل عن: ${title}`,
+    assistantGreeting:
+      "أهلاً! أستطيع أن أشرح لك أي بطاقة أو فكرة من أفكار المؤتمر بكلمات بسيطة — ماذا تعني وماذا تطلب. لا أستطيع أن أقول لك كيف تصوّت؛ الخيار لك.",
+    assistantPlaceholder: "اسأل عن هذه البطاقة…",
+    assistantSend: "إرسال",
+    assistantThinking: "جارٍ التفكير…",
+    assistantNotConfigured: "المساعد غير متاح بعد — سيتم تشغيله قريباً. إذا كانت بطاقة غير واضحة، اسأل المنظّمين من فضلك.",
+    assistantRateLimited: "سألت أسئلة كثيرة في وقت قصير — انتظر قليلاً وحاول مجدداً من فضلك.",
+    assistantFailed: "حدث خطأ ما — حاول مجدداً من فضلك.",
 };
 
 const STR: Record<Lang, S> = { en: STR_EN, ar: STR_AR };
@@ -1608,6 +1632,7 @@ function Flow({
   onExit,
   onOpenNote,
   onJumpArea,
+  onCurrentCard,
 }: {
   lang: Lang;
   s: S;
@@ -1627,6 +1652,7 @@ function Flow({
   onExit: () => void;
   onOpenNote: (cardId: number) => void;
   onJumpArea: (areaId: string) => void;
+  onCurrentCard: (card: CardDef | null) => void;
 }) {
   const areaCards = useMemo(
     () => cards.filter((c) => c.area === area.id && !hidden.has(c.id)),
@@ -1663,6 +1689,18 @@ function Flow({
   useEffect(() => {
     if (card && card.id !== currentId) setCurrentId(card.id);
   }, [card, currentId]);
+  // The SYNC Assistant answers about the card on screen, so the flow
+  // reports every current-card change up to the app shell (which hands
+  // it to the Assistant), and clears it when the flow unmounts or the
+  // section turns out to be locked — on those screens no card is
+  // being asked about.
+  const reportCardRef = useRef(onCurrentCard);
+  reportCardRef.current = onCurrentCard;
+  const areaLocked = lockedAreas.has(area.id);
+  useEffect(() => {
+    reportCardRef.current(areaLocked ? null : (card ?? null));
+  }, [card, areaLocked]);
+  useEffect(() => () => reportCardRef.current(null), []);
   if (!card) return null;
 
   const flashSaved = () => {
@@ -3532,6 +3570,157 @@ function OwnerView({ lang, s, cards, respondentId }: { lang: Lang; s: S; cards: 
   );
 }
 
+// ── SYNC Assistant ─────────────────────────────────────────────────
+// A floating helper for a stakeholder who does not understand the
+// card on their screen: they tap the round button, ask in their own
+// words, and the server-side assistant (askAssistant) explains the
+// card — and only explains; it never recommends an answer. Every
+// question carries the id of the card currently on screen: the vote
+// flow (Flow) reports its current card up to the App shell, which
+// passes it down here. The conversation lives only in this
+// component's state — nothing is stored anywhere.
+
+type AssistantMessage = { role: "user" | "assistant"; text: string };
+
+function Assistant({
+  lang,
+  s,
+  respondentId,
+  currentCard,
+}: {
+  lang: Lang;
+  s: S;
+  respondentId: string;
+  currentCard: CardDef | null;
+}) {
+  const [open, setOpen] = useState(false);
+  const [messages, setMessages] = useState<AssistantMessage[]>([]);
+  const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (open) inputRef.current?.focus();
+  }, [open ]);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [messages, sending, open]);
+
+  const send = async () => {
+    const question = draft.trim();
+    if (!question || sending) return;
+    const history = messages.slice(-6);
+    setMessages((m) => [...m, { role: "user" as const, text: question }]);
+    setDraft("");
+    setSending(true);
+    try {
+      const res = await api.askAssistant({
+        respondentId: respondentId || undefined,
+        cardId: currentCard?.id,
+        lang,
+        question,
+        history,
+      });
+      const text =
+        res.ok && res.answer
+          ? res.answer
+          : res.notConfigured
+            ? s.assistantNotConfigured
+            : res.rateLimited
+              ? s.assistantRateLimited
+              : s.assistantFailed;
+      setMessages((m) => [...m, { role: "assistant" as const, text }]);
+    } catch {
+      setMessages((m) => [...m, { role: "assistant" as const, text: s.assistantFailed }]);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <>
+      {!open && (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label={s.assistantOpen}
+          className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] end-4 z-30 flex h-[52px] w-[52px] items-center justify-center rounded-full bg-[var(--accent)] text-white shadow-lg lg:bottom-6"
+        >
+          <MessageCircle size={26} aria-hidden />
+        </button>
+      )}
+      {open && (
+        <div className="fixed inset-x-0 bottom-0 z-30 flex h-[72dvh] flex-col overflow-hidden rounded-t-3xl bg-[var(--surface)] shadow-2xl sm:inset-x-auto sm:end-4 sm:bottom-6 sm:h-[540px] sm:max-h-[78dvh] sm:w-[380px] sm:rounded-3xl sm:border sm:border-[var(--border)]">
+          <div className="flex items-center gap-2 border-b border-[var(--border)] px-4 py-3">
+            <MessageCircle size={20} className="shrink-0 text-[var(--accent-deep)]" aria-hidden />
+            <span className="min-w-0 flex-1 truncate text-sm font-semibold">{s.assistantTitle}</span>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              aria-label={s.cancel}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--dim)] hover:bg-[var(--bg)]"
+            >
+              <X size={20} aria-hidden />
+            </button>
+          </div>
+          {currentCard && (
+            <div className="border-b border-[var(--border)] bg-[var(--bg)] px-4 py-2 text-xs text-[var(--dim)]">
+              <span className="line-clamp-2">{s.assistantAbout(currentCard.q[lang])}</span>
+            </div>
+          )}
+          <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto px-4 py-3">
+            <div className="flex justify-start">
+              <div className="max-w-[85%] whitespace-pre-wrap rounded-2xl bg-[var(--bg)] px-3.5 py-2.5 text-sm leading-relaxed">
+                {s.assistantGreeting}
+              </div>
+            </div>
+            {messages.map((m, i) => (
+              <div key={i} className={m.role === "user" ? "flex justify-end" : "flex justify-start"}>
+                <div
+                  className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
+                    m.role === "user" ? "bg-[var(--accent)] text-white" : "bg-[var(--bg)]"
+                  }`}
+                >
+                  {m.text}
+                </div>
+              </div>
+            ))}
+            {sending && <p className="text-xs text-[var(--dim)]">{s.assistantThinking}</p>}
+          </div>
+          <div className="flex items-center gap-2 border-t border-[var(--border)] px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <input
+              ref={inputRef}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void send();
+                }
+              }}
+              placeholder={s.assistantPlaceholder}
+              maxLength={1000}
+              className="min-w-0 flex-1 rounded-full border border-[var(--border)] bg-[var(--bg)] px-4 py-2.5 text-sm outline-none focus:border-[var(--accent)]"
+            />
+            <button
+              type="button"
+              onClick={() => void send()}
+              disabled={!draft.trim() || sending}
+              aria-label={s.assistantSend}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-white disabled:opacity-40"
+            >
+              <Send size={18} aria-hidden className="rtl:-scale-x-100" />
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 // ── App shell ──────────────────────────────────────────────────────
 
 export function App() {
@@ -3563,6 +3752,9 @@ export function App() {
   const [flow, setFlow] = useState<{ areaId: string; cardId: number | null } | null>(null);
   const [unansweredOnly, setUnansweredOnly] = useState(false);
   const [noteCardId, setNoteCardId] = useState<number | null>(null);
+  // The card currently on screen in the vote flow, reported up by
+  // Flow — the SYNC Assistant answers about this card.
+  const [assistantCard, setAssistantCard] = useState<CardDef | null>(null);
   const [saveError, setSaveError] = useState("");
   const s = STR[lang];
 
@@ -3878,6 +4070,7 @@ export function App() {
             onExit={() => setFlow(null)}
             onOpenNote={setNoteCardId}
             onJumpArea={(areaId) => setFlow({ areaId, cardId: null })}
+            onCurrentCard={setAssistantCard}
           />
         ) : tab === "results" ? (
           <Results lang={lang} s={s} cards={allCards} lockedAreas={lockedAreas} />
@@ -3971,6 +4164,8 @@ export function App() {
           }}
         />
       )}
+
+      {hasProfile && <Assistant lang={lang} s={s} respondentId={rid} currentCard={assistantCard} />}
     </div>
   );
 }
