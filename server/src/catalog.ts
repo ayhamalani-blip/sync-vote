@@ -1009,6 +1009,7 @@ export const CARDS: CardDef[] = [
   {
     id: 103, area: "mcom", item: "invitation", form: "preference",
     q: t("Invitations should go out in waves:", "توقيت موجات الدعوة؟"),
+    hint: t("In line with your expectations for the size of the media team.", "بما يتناسب مع توقعاتك لحجم الفريق الإعلامي"),
     options: opts(
       t("Three waves: anchor guests 9 months out, programme guests 6 months, open call 3 months", "ثلاث موجات: الضيوف الأساسيون قبل 9 أشهر، ضيوف البرنامج قبل 6، الدعوة المفتوحة قبل 3"),
       t("Two waves: invited guests 6 months out, open call 3 months", "موجتان: المدعوون قبل 6 أشهر، الدعوة المفتوحة قبل 3"),
