@@ -973,7 +973,7 @@ export const CARDS: CardDef[] = [
     id: 125, area: "mcom", item: "wit", form: "preference",
     q: t("Women in tech at SYNC should be:", "إضافة إلى نسبة الشركات بقيادة نساء، يجب أن تكون “النساء في التقنية” في SYNC:"),
     options: opts(
-      t("A programme: a women-in-tech lounge, meetups and panels, in addition to the main stages", "برنامجاً: صالة للنساء في التقنية ولقاءات وجلسات، بالإضافة إلى المسارح الرئيسية"),
+      t("A programme: a women-in-tech pavilion, meetups and panels, in addition to the main stages", "برنامجاً: جناح للنساء في التقنية ولقاءات وجلسات، بالإضافة إلى المسارح الرئيسية"),
       t("Visibility only: women speakers and founders featured on main stages", "إبرازاً فقط: متحدثات ورائدات الأعمال المؤسسات على المسارح الرئيسية"),
       t("The share target is enough", "هدف النسبة يكفي"),
     ),
