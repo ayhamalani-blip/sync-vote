@@ -2448,7 +2448,7 @@ function NumberBody({
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveNow = (raw: string) => {
     const n = Number(raw);
-    if (raw.trim() === "" || !Number.isFinite(n) || n <= 0 || n > 1_000_000) return;
+    if (raw.trim() === "" || !Number.isFinite(n) || n <= 0 || n > 100_000_000) return;
     if (n === savedRef.current) return;
     savedRef.current = n;
     handlers.number(card.id, n);
