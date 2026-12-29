@@ -77,6 +77,10 @@ export interface CardDef {
   matrixRows?: BiText[];
   /** Matrix cards only: the price columns, as dollar amounts. */
   matrixCols?: number[];
+  /** Matrix cards only: extra non-price columns after the prices
+   * (e.g. "By invitation", "Free"). A row's pick indexes the price
+   * columns first, then these. */
+  matrixExtraCols?: BiText[];
   /** Gate cards whose third option reads "Not possible" instead of "Not needed". */
   notPossible?: boolean;
   /** Stakeholder-suggested cards only: the name of the stakeholder who proposed this card. */
@@ -1341,7 +1345,9 @@ export const CARDS: CardDef[] = [
       t("Media", "إعلاميون"),
       t("General public", "الجمهور العام"),
     ],
-    matrixCols: [20, 50, 100, 150, 250, 500, 1000]  },
+    matrixCols: [20, 50, 100, 150, 250, 500, 1000],
+    matrixExtraCols: [t("By invitation", "دعوات"), t("Free", "مجاناً")],
+  },
   {
     id: 130, area: "operation", item: "tickets", form: "multi",
     q: t("Ticket tiers beyond the public ticket should include:", "ماذا يجب أن تشمل فئات التذاكر إضافة إلى التذكرة العامة؟"),
