@@ -2027,8 +2027,7 @@ function Flow({
         {card.hint && <p className="mt-2 text-center text-sm leading-relaxed text-[var(--dim)]">{card.hint[lang]}</p>}
         {!card.note &&
           !card.hint &&
-          (card.form === "gate" ||
-            card.form === "ranking" ||
+          (card.form === "ranking" ||
             card.form === "number" ||
             card.form === "multi" ||
             card.form === "matrix") && (
