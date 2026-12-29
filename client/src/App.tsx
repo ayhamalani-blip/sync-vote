@@ -611,6 +611,25 @@ function priceLabel(price: number, lang: Lang): string {
   return lang === "ar" ? `${fmt(price)} دولار` : `$${fmt(price)}`;
 }
 
+/** Any matrix column's label: a price, or one of the extra non-price
+ * columns (e.g. "By invitation", "Free") that follow the prices. */
+function matrixColLabel(card: CardDef, col: number, lang: Lang): string {
+  const prices = card.matrixCols ?? [];
+  if (col < prices.length) return priceLabel(prices[col] ?? 0, lang);
+  const extra = (card.matrixExtraCols ?? [])[col - prices.length];
+  return extra ? extra[lang] : "";
+}
+
+/** All of a matrix card's columns, as { label, index } in order. */
+function matrixColumns(card: CardDef, lang: Lang): { label: string; index: number }[] {
+  const prices = card.matrixCols ?? [];
+  const extras = card.matrixExtraCols ?? [];
+  return [
+    ...prices.map((price, i) => ({ label: priceLabel(price, lang), index: i })),
+    ...extras.map((x, i) => ({ label: x[lang], index: prices.length + i })),
+  ];
+}
+
 /** The unit suffix for a numeric card's figures ("" for plain counts). */
 function unitSuffix(card: CardDef, s: S): string {
   if (card.unit === "usdMonth") return ` · ${s.usdMonth}`;
@@ -652,11 +671,10 @@ function myAnswerLabel(vote: MyVote, card: CardDef, lang: Lang, s: S): string {
   }
   if (vote.kind === "matrix" && vote.matrix) {
     const rows = card.matrixRows ?? [];
-    const cols = card.matrixCols ?? [];
     return rows
       .map((row, i) => {
         const col = vote.matrix?.[i];
-        return col === null || col === undefined ? "" : `${row[lang]}: ${priceLabel(cols[col] ?? 0, lang)}`;
+        return col === null || col === undefined ? "" : `${row[lang]}: ${matrixColLabel(card, col, lang)}`;
       })
       .filter(Boolean)
       .join("  ·  ");
@@ -738,8 +756,8 @@ const FORM_HELP: Record<CardForm, BiText> = {
     ar: "اكتب إجابتك بكلماتك الخاصة.",
   },
   matrix: {
-    en: "For each kind of attendee, tap the one price you think their ticket should cost. Every tap saves.",
-    ar: "لكل فئة من الحضور، اضغط السعر الواحد الذي ترى أن تذكرتها يجب أن تكلّفه. كل ضغطة تُحفظ فوراً.",
+    en: "For each kind of attendee, tap the one choice you think fits their ticket: a price, by invitation, or free. Every tap saves.",
+    ar: "لكل فئة من الحضور، اضغط الخيار الواحد الذي تراه مناسباً لتذكرتها: سعراً أو دعوات أو مجاناً. كل ضغطة تُحفظ فوراً.",
   },
   commitment: {
     en: "Write what you personally commit to bringing to SYNC 2027.",
@@ -890,7 +908,7 @@ function statModel(card: CardDef, result: CardResult | undefined, voterCount: nu
 
 // Colours for the pricing matrix's seven price columns, low to high,
 // all inside the SYNC palette family (greens, blues, gold).
-const MATRIX_COL_COLORS = ["#0e7a45", "#17a05e", "#38b6d3", "#2f7fb8", "#1b7f9e", "#c9a227", "#9a7b1c"];
+const MATRIX_COL_COLORS = ["#0e7a45", "#17a05e", "#38b6d3", "#2f7fb8", "#1b7f9e", "#c9a227", "#9a7b1c", "#7c3aed", "#5c6b62"];
 
 /** The median price chosen in one matrix row, from its per-price counts. */
 function matrixMedian(counts: number[], cols: number[]): number | null {
@@ -915,13 +933,14 @@ function matrixMedian(counts: number[], cols: number[]): number | null {
 function MatrixStats({ lang, s, card, result }: { lang: Lang; s: S; card: CardDef; result: CardResult | undefined }) {
   const rows = card.matrixRows ?? [];
   const cols = card.matrixCols ?? [];
+  const allCols = matrixColumns(card, lang);
   const counts = result?.matrixCounts ?? null;
   return (
     <ul className="space-y-3.5">
       {rows.map((row, r) => {
         const rowCounts = counts?.[r] ?? [];
         const rowTotal = rowCounts.reduce((a, b) => a + b, 0);
-        const median = matrixMedian(rowCounts, cols);
+        const median = matrixMedian(rowCounts.slice(0, cols.length), cols);
         return (
           <li key={r}>
             <div className="flex items-baseline justify-between gap-2 text-sm">
@@ -941,7 +960,7 @@ function MatrixStats({ lang, s, card, result }: { lang: Lang; s: S; card: CardDe
                   role="img"
                   aria-label={row[lang]}
                 >
-                  {cols.map((_price, c) => {
+                  {allCols.map(({ index: c }) => {
                     const n = rowCounts[c] ?? 0;
                     if (n === 0) return null;
                     return (
@@ -953,10 +972,10 @@ function MatrixStats({ lang, s, card, result }: { lang: Lang; s: S; card: CardDe
                   })}
                 </div>
                 <p className="mt-1 text-xs leading-relaxed text-[var(--dim)]">
-                  {cols
-                    .map((price, c) => ({ price, n: rowCounts[c] ?? 0 }))
+                  {allCols
+                    .map(({ label, index: c }) => ({ label, n: rowCounts[c] ?? 0 }))
                     .filter((x) => x.n > 0)
-                    .map((x) => `${priceLabel(x.price, lang)} · ${x.n}`)
+                    .map((x) => `${x.label} · ${x.n}`)
                     .join("   ")}
                 </p>
               </>
@@ -2400,7 +2419,6 @@ function MatrixBody({
   handlers: VoteHandlers;
 }) {
   const rows = card.matrixRows ?? [];
-  const cols = card.matrixCols ?? [];
   const [picks, setPicks] = useState<(number | null)[]>(() =>
     rows.map((_, i) => (vote?.kind === "matrix" && vote.matrix ? (vote.matrix[i] ?? null) : null)),
   );
@@ -2415,7 +2433,7 @@ function MatrixBody({
         <div key={r}>
           <p className="text-sm font-semibold">{row[lang]}</p>
           <div className="mt-1.5 flex flex-wrap gap-1.5" role="group" aria-label={row[lang]}>
-            {cols.map((price, c) => {
+            {matrixColumns(card, lang).map(({ label, index: c }) => {
               const isSel = picks[r] === c;
               return (
                 <button
@@ -2423,14 +2441,14 @@ function MatrixBody({
                   type="button"
                   onClick={() => choose(r, c)}
                   aria-pressed={isSel}
-                  aria-label={`${row[lang]}: ${priceLabel(price, lang)}`}
+                  aria-label={`${row[lang]}: ${label}`}
                   className={`rounded-full border px-3 py-2 text-sm font-semibold ${
                     isSel
                       ? "border-transparent bg-[var(--accent)] text-white"
                       : "border-[var(--border)] bg-[var(--surface)] text-[var(--dim)]"
                   }`}
                 >
-                  {priceLabel(price, lang)}
+                  {label}
                 </button>
               );
             })}
