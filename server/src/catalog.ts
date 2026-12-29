@@ -1070,7 +1070,7 @@ export const CARDS: CardDef[] = [
     options: opts(
       t("Damascus", "دمشق"),
       t("Aleppo", "حلب"),
-      t("Another Syrian city (name it in your open answer)", "مدينة سورية أخرى (اذكرها في إجابتك المفتوحة)"),
+      t("Another Syrian city", "مدينة سورية أخرى"),
     ),
   },
   {
@@ -1090,7 +1090,12 @@ export const CARDS: CardDef[] = [
       t("Expected guests + 50% headroom", "الحضور المتوقع + 50% هامش"),
       t("The largest available venue, regardless of expected guests", "أكبر مكان متاح بغض النظر عن الحضور المتوقع"),
     ),
-    note: t("Absolute capacity is derived from Card 9 (guests) plus this headroom — it is not voted separately.", "السعة المطلقة تُشتق من البطاقة 9 (الضيوف) زائد هذا الهامش — لا تُصوَّت منفصلاً."),
+    note: t("Absolute capacity follows from the guest number plus this headroom — it is not voted separately.", "السعة المطلقة تُشتق من عدد الضيوف زائد هذا الهامش — لا تُصوَّت منفصلاً."),
+  },
+  {
+    id: 69, area: "operation", item: "team", form: "number", unit: "count",
+    q: t("Full-time team size 30 days before the summit?", "حجم الفريق المتفرغ قبل القمة بـ30 يوماً؟"),
+    note: t("The ramp before this point is set in the operating plan, not voted.", "التدرج قبل هذه النقطة يُحدد في خطة التشغيل، لا بالتصويت."),
   },
   // ── Summit, exhibition or job fair? ──
   { id: 1, area: "operation", item: "summit-type", form: "gate", notPossible: true, q: t("Summit scale — a summit planned at the size set in this area", "حجم القمة — قمة مخططة بالحجم المحدد في هذا القسم") },
@@ -1098,7 +1103,7 @@ export const CARDS: CardDef[] = [
   {
     id: 9, area: "operation", item: "summit-type", form: "target",
     q: t("How many in-person guests should SYNC 2027 plan for?", "كم عدد الحضور المباشر الذي يجب أن تخطط له SYNC 2027؟"),
-    options: opts(t("5,000 guests", "5,000 ضيف"), t("10,000 guests", "10,000 ضيف"), t("15,000 guests", "15,000 ضيف")),
+    options: opts(t("At least 5,000 guests", "5,000 ضيف على الأقل"), t("At least 10,000 guests", "10,000 ضيف على الأقل"), t("At least 15,000 guests", "15,000 ضيف على الأقل")),
   },
   // ── Budget and sponsor timing? CRM @ Fundraising Team & Setup ──
   {
@@ -1114,36 +1119,36 @@ export const CARDS: CardDef[] = [
     id: 56, area: "operation", item: "budget", form: "target",
     q: t("What share of the budget should be spent inside Syria?", "ما نسبة الميزانية التي يجب أن تُنفق داخل سوريا؟"),
     options: opts(
-      t("50% spent inside Syria", "50% تُنفق داخل سوريا"),
-      t("70% spent inside Syria", "70% تُنفق داخل سوريا"),
-      t("90% spent inside Syria", "90% تُنفق داخل سوريا"),
+      t("At least 50% spent inside Syria", "50% تُنفق داخل سوريا على الأقل"),
+      t("At least 70% spent inside Syria", "70% تُنفق داخل سوريا على الأقل"),
+      t("At least 90% spent inside Syria", "90% تُنفق داخل سوريا على الأقل"),
     ),
   },
   {
     id: 57, area: "operation", item: "budget", form: "target",
     q: t("How many paying sponsors should SYNC target?", "كم عدد الرعاة الدافعين الذين يجب أن تستهدفهم SYNC؟"),
-    options: opts(t("10 sponsors", "10 رعاة"), t("20 sponsors", "20 راعياً"), t("30 sponsors", "30 راعياً")),
+    options: opts(t("At least 10 sponsors", "10 رعاة على الأقل"), t("At least 20 sponsors", "20 راعياً على الأقل"), t("At least 30 sponsors", "30 راعياً على الأقل")),
   },
   // ── What's Success like ──
   {
     id: 30, area: "operation", item: "success", form: "threshold",
     q: t("How many investor meetings must each founder hold for SYNC to count as a success?", "كم لقاءً مع مستثمرين يجب أن يعقده كل رائد أعمال مؤسس لتُعدّ SYNC ناجحة؟"),
     options: opts(
-      t("2 meetings per founder", "لقاءان لكل رائد أعمال مؤسس"),
-      t("3 meetings per founder", "3 لقاءات لكل رائد أعمال مؤسس"),
-      t("5 meetings per founder", "5 لقاءات لكل رائد أعمال مؤسس"),
+      t("At least 2 meetings per founder", "لقاءان لكل رائد أعمال مؤسس على الأقل"),
+      t("At least 3 meetings per founder", "3 لقاءات لكل رائد أعمال مؤسس على الأقل"),
+      t("At least 5 meetings per founder", "5 لقاءات لكل رائد أعمال مؤسس على الأقل"),
     ),
     note: t("The total number of meetings is computed from this answer — it is not voted separately.", "العدد الكلي للقاءات يُحسب من هذه الإجابة — لا يُصوَّت عليه منفصلاً."),
   },
   {
     id: 117, area: "operation", item: "success", form: "target",
     q: t("How many accredited media should SYNC 2027 target?", "ما هدف الإعلاميين المعتمدين؟"),
-    options: opts(t("50 media", "50 إعلامياً"), t("100 media", "100 إعلامي"), t("200 media", "200 إعلامي")),
+    options: opts(t("At least 50 media", "50 إعلامياً على الأقل"), t("At least 100 media", "100 إعلامي على الأقل"), t("At least 200 media", "200 إعلامي على الأقل")),
   },
   {
     id: 119, area: "operation", item: "success", form: "target",
     q: t("How many speakers should SYNC 2027 target in total?", "ما هدف عدد المتحدثين الإجمالي؟"),
-    options: opts(t("80 speakers", "80 متحدثاً"), t("150 speakers", "150 متحدثاً"), t("250 speakers", "250 متحدثاً")),
+    options: opts(t("At least 80 speakers", "80 متحدثاً على الأقل"), t("At least 150 speakers", "150 متحدثاً على الأقل"), t("At least 250 speakers", "250 متحدثاً على الأقل")),
   },
   // ── Venue & guest experience (proposed item) ──
   { id: 40, area: "operation", item: "venue-experience", form: "gate", q: t("Dedicated lounges", "صالات مخصصة") },
@@ -1277,7 +1282,7 @@ export const CARDS: CardDef[] = [
   },
   {
     id: 112, area: "operation", item: "infrastructure", form: "preference",
-    q: t("Mobile coverage for 10,000+ guests should be secured by:", "كيف تُؤمّن تغطية الجوال لأكثر من 10,000 ضيف؟"),
+    q: t("Mobile coverage for thousands of guests should be secured by:", "كيف تُؤمّن تغطية الجوال لآلاف الضيوف؟"),
     options: opts(
       t("Temporary capacity from Syrian operators at the venue + visitor SIM/eSIM at arrival", "سعة مؤقتة من المشغلين السوريين في المكان + شريحة زائر عند الوصول"),
       t("Venue Wi-Fi only, operators informed", "واي فاي المكان فقط مع إعلام المشغلين"),
@@ -1324,12 +1329,10 @@ export const CARDS: CardDef[] = [
       t("Media", "إعلاميون"),
       t("General public", "الجمهور العام"),
     ],
-    matrixCols: [20, 50, 100, 150, 250, 500, 1000],
-    note: t("Shown only if Card 58 is “Paid” or “Mixed”. If “Invite-only” wins, this card is skipped.", "تظهر فقط إذا كانت البطاقة 58 «مدفوعة» أو «مزيج». إذا فاز خيار «بدعوات فقط» تُتخطى هذه البطاقة."),
-  },
+    matrixCols: [20, 50, 100, 150, 250, 500, 1000]  },
   {
-    id: 130, area: "operation", item: "tickets", form: "preference",
-    q: t("Ticket tiers beyond the public ticket (Cards 58–59) should include:", "ماذا يجب أن تشمل فئات التذاكر إضافة إلى التذكرة العامة؟"),
+    id: 130, area: "operation", item: "tickets", form: "multi",
+    q: t("Ticket tiers beyond the public ticket should include:", "ماذا يجب أن تشمل فئات التذاكر إضافة إلى التذكرة العامة؟"),
     options: opts(
       t("A VIP tier (lounges, catering, hosted meetings) + free accredited investor/media passes", "فئة كبار ضيوف (صالات وضيافة ولقاءات مستضافة) + بطاقات مجانية للمستثمرين والإعلاميين المعتمدين"),
       t("A VIP tier only", "فئة كبار ضيوف فقط"),
@@ -1355,11 +1358,6 @@ export const CARDS: CardDef[] = [
       t("The full host committee, by vote", "اللجنة المستضيفة كاملة بالتصويت"),
       t("The executive team, with the committee advising", "الفريق التنفيذي، واللجنة مستشارة"),
     ),
-  },
-  {
-    id: 69, area: "operation", item: "team", form: "number", unit: "count",
-    q: t("Full-time team size 30 days before the summit?", "حجم الفريق المتفرغ قبل القمة بـ30 يوماً؟"),
-    note: t("The ramp before this point is set in the operating plan, not voted.", "التدرج قبل هذه النقطة يُحدد في خطة التشغيل، لا بالتصويت."),
   },
   {
     id: 70, area: "operation", item: "team", form: "target",
