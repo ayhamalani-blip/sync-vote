@@ -675,7 +675,7 @@ export const Actions = {
       respondentId: z.string().min(8).max(80),
       cardId: z.number().int().min(1).max(SUGGESTED_CARD_BASE + 999999),
       kind: z.enum(["option", "noview", "ranking", "number", "text", "multi", "matrix"]),
-      optionIndex: z.number().int().min(0).max(2).nullable().default(null),
+      optionIndex: z.number().int().min(0).max(16).nullable().default(null),
       ranking: z.array(z.number().int().min(0).max(16)).nullable().default(null),
       selections: z.array(z.number().int().min(0).max(9)).nullable().default(null),
       matrix: z.array(z.number().int().min(0).max(9).nullable()).max(12).nullable().default(null),
@@ -704,6 +704,7 @@ export const Actions = {
           throw new Error(`Card ${args.cardId} does not take an option answer`);
         }
         if (args.optionIndex === null) throw new Error("An option answer needs an option index");
+        if (args.optionIndex >= cardOptions(card).length) throw new Error("Option out of range");
       }
       if (args.kind === "matrix") {
         if (card.form !== "matrix") throw new Error(`Card ${args.cardId} is not a matrix card`);
@@ -889,7 +890,9 @@ export const Actions = {
         // multiple-choice card carries one slot per option (the
         // lounges card has four).
         const counts =
-          card.form === "multi" ? cardOptions(card).map(() => 0) : [0, 0, 0];
+          card.form === "multi" || card.form === "gate" || card.form === "preference" || card.form === "target"
+            ? cardOptions(card).map(() => 0)
+            : [0, 0, 0];
         let noView = 0;
         let total = 0;
         let rankCounts: number[][] | null = null;
