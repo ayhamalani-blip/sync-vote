@@ -285,8 +285,10 @@ function assistantCardContext(card: CardDef): string {
   if (card.form === "matrix") {
     const rows = (card.matrixRows ?? []).map((r) => r.en).join("; ");
     const cols = (card.matrixCols ?? []).map((c) => `$${c}`).join(", ");
-    if (rows) lines.push(`Matrix rows (one price each): ${rows}`);
+    if (rows) lines.push(`Matrix rows (one choice each): ${rows}`);
     if (cols) lines.push(`Price columns: ${cols}`);
+    const extras = (card.matrixExtraCols ?? []).map((x) => x.en).join("; ");
+    if (extras) lines.push(`Non-price choices per row: ${extras}`);
   } else if (card.form === "gate" || card.options) {
     const opts = cardOptions(card);
     lines.push(`Options (English): ${opts.map((o) => o.en).join(" | ")}`);
@@ -707,7 +709,7 @@ export const Actions = {
         if (card.form !== "matrix") throw new Error(`Card ${args.cardId} is not a matrix card`);
         const picks = args.matrix ?? [];
         const rowCount = card.matrixRows?.length ?? 0;
-        const colCount = card.matrixCols?.length ?? 0;
+        const colCount = (card.matrixCols?.length ?? 0) + (card.matrixExtraCols?.length ?? 0);
         // A matrix answer carries exactly one entry per row: a price
         // column index, or null while that row is unpriced. Every tap
         // saves, so a partially priced matrix is a valid saved answer;
@@ -943,7 +945,7 @@ export const Actions = {
             // row's chosen price column.
             total += 1;
             if (!matrixCounts) {
-              matrixCounts = (card.matrixRows ?? []).map(() => Array(card.matrixCols?.length ?? 0).fill(0));
+              matrixCounts = (card.matrixRows ?? []).map(() => Array((card.matrixCols?.length ?? 0) + (card.matrixExtraCols?.length ?? 0)).fill(0));
             }
             const picks = toVote(row).matrix ?? [];
             picks.forEach((col, rowIdx) => {
