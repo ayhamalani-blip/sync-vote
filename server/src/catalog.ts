@@ -1366,6 +1366,17 @@ export const CARDS: CardDef[] = [
   },  // ── Team, leadership & volunteers (proposed item) ──
   { id: 64, area: "operation", item: "team", form: "gate", q: t("Volunteer programme", "برنامج المتطوعين") , note: t("Trained volunteers who help run the summit on the ground: guiding guests, staffing desks and stages, and supporting the team during the event days.", "متطوعون مدرَّبون يساعدون في تشغيل القمة على الأرض: إرشاد الضيوف وتغطية المكاتب والمسارح ودعم الفريق خلال أيام الحدث.") },
   {
+    id: 207, area: "operation", item: "team", form: "preference",
+    q: t("When should the volunteers' training start?", "متى يجب أن يبدأ تدريب المتطوعين؟"),
+    options: [
+      t("Two months before the summit", "قبل القمة بشهرين"),
+      t("One month before the summit", "قبل القمة بشهر"),
+      t("Two weeks before the summit", "قبل القمة بأسبوعين"),
+      t("During the summit days, as short on-site training", "خلال أيام القمة، كتدريب سريع في الموقع"),
+    ],
+    note: t("Training the volunteers for their roles — reception, guiding guests, helping in the halls and organising — so every volunteer knows their task before the guests arrive.", "تدريب المتطوعين على أدوارهم: الاستقبال وإرشاد الضيوف والمساعدة في القاعات والتنظيم، حتى يعرف كل متطوع مهمته قبل وصول الضيوف."),
+  },
+  {
     id: 67, area: "operation", item: "team", form: "preference",
     q: t("The host committee's core should be:", "أساس اللجنة المستضيفة يجب أن يكون:"),
     options: opts(
