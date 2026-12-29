@@ -1377,13 +1377,20 @@ export const CARDS: CardDef[] = [
     note: t("Training the volunteers for their roles — reception, guiding guests, helping in the halls and organising — so every volunteer knows their task before the guests arrive.", "تدريب المتطوعين على أدوارهم: الاستقبال وإرشاد الضيوف والمساعدة في القاعات والتنظيم، حتى يعرف كل متطوع مهمته قبل وصول الضيوف."),
   },
   {
-    id: 67, area: "operation", item: "team", form: "preference",
-    q: t("The host committee's core should be:", "أساس اللجنة المستضيفة يجب أن يكون:"),
-    options: opts(
-      t("Government + diaspora + founders", "الحكومة + المغتربون + رواد الأعمال المؤسسون"),
-      t("Government + investors + diaspora", "الحكومة + المستثمرون + المغتربون"),
-      t("All five groups: government, diaspora, investors, universities and founders", "المجموعات الخمس: الحكومة والمغتربون والمستثمرون والجامعات ورواد الأعمال المؤسسون"),
-    ),
+    id: 67, area: "operation", item: "team", form: "multi",
+    q: t("Besides SYNC's management, should there be an expanded host committee?", "بالإضافة لإدارة SYNC، هل يوجد لجنة مستضيفة موسعة؟"),
+    options: [
+      t("Ministry of Communications", "وزارة الاتصالات"),
+      t("Ministry of Foreign Affairs", "وزارة الخارجية"),
+      t("Damascus University", "جامعة دمشق"),
+      t("The Investment Authority", "هيئة الاستثمار"),
+      t("Ministry of Expatriates", "وزارة المغتربين"),
+      t("Certain embassies", "سفارات معينة"),
+      t("Founding entrepreneurs", "رواد الأعمال المؤسسون"),
+      t("Private universities", "جامعات خاصة"),
+      t("Sponsors", "الرعاة"),
+    ],
+    note: t("An expanded committee that supports SYNC's management with hosting, official relations and opening doors to the participating bodies.", "لجنة موسعة تدعم إدارة SYNC في الاستضافة والعلاقات الرسمية وفتح الأبواب أمام الجهات المشاركة."),
   },
   {
     id: 68, area: "operation", item: "team", form: "preference",
