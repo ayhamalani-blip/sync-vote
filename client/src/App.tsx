@@ -2266,7 +2266,7 @@ function CardBody({
     return <NumberBody lang={lang} s={s} card={card} vote={vote} handlers={handlers} />;
   }
   if (card.form === "open" || card.form === "commitment") {
-    return <TextBody lang={lang} card={card} vote={vote} handlers={handlers} />;
+    return <TextBody lang={lang} s={s} card={card} vote={vote} handlers={handlers} />;
   }
   const options = cardOptions(card);
   const selected = vote?.kind === "option" ? vote.optionIndex : null;
@@ -2304,17 +2304,7 @@ function CardBody({
           </button>
         );
       })}
-      <button
-        type="button"
-        onClick={() => handlers.noView(card.id)}
-        aria-pressed={isNoView}
-        className={`w-full rounded-xl px-4 py-2.5 text-sm font-medium ${
-          isNoView ? "bg-[var(--space-surface-alt)] text-[var(--text)]" : "text-[var(--dim)]"
-        }`}
-      >
-        {s.noView}
-        {isNoView ? " ✓" : ""}
-      </button>
+      <NoViewButton s={s} active={isNoView} onClick={() => handlers.noView(card.id)} />
     </div>
   );
 }
@@ -2327,6 +2317,27 @@ function CardBody({
  * answer. Ticking an option clears a previous No view; tapping No view
  * clears the ticks, matching the single-choice card's behaviour.
  */
+/** The "No view / not my area" button, shared by every card body:
+ * a real bordered button (not bare text), highlighted with a tick
+ * while it is the voter's current answer. */
+function NoViewButton({ s, active, onClick }: { s: S; active: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={`w-full rounded-xl border px-4 py-2.5 text-sm font-semibold ${
+        active
+          ? "border-transparent bg-[var(--space-surface-alt)] text-[var(--text)]"
+          : "border-[var(--border)] bg-[var(--surface)] text-[var(--dim)]"
+      }`}
+    >
+      {s.noView}
+      {active ? " ✓" : ""}
+    </button>
+  );
+}
+
 function MultiBody({
   lang,
   s,
@@ -2384,17 +2395,9 @@ function MultiBody({
           );
         })}
       </div>
-      <button
-        type="button"
-        onClick={chooseNoView}
-        aria-pressed={noView}
-        className={`mt-2.5 w-full rounded-xl px-4 py-2.5 text-sm font-medium ${
-          noView ? "bg-[var(--space-surface-alt)] text-[var(--text)]" : "text-[var(--dim)]"
-        }`}
-      >
-        {s.noView}
-        {noView ? " ✓" : ""}
-      </button>
+      <div className="mt-2.5">
+        <NoViewButton s={s} active={noView} onClick={chooseNoView} />
+      </div>
     </div>
   );
 }
@@ -2560,6 +2563,7 @@ function NumberBody({
   handlers: VoteHandlers;
 }) {
   const [value, setValue] = useState<string>(() => (vote?.kind === "number" && vote.numberValue !== null ? String(vote.numberValue) : ""));
+  const [noView, setNoView] = useState<boolean>(() => vote?.kind === "noview");
   const savedRef = useRef<number | null>(vote?.kind === "number" && vote.numberValue !== null ? vote.numberValue : null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveNow = (raw: string) => {
@@ -2577,8 +2581,16 @@ function NumberBody({
   );
   const onChange = (raw: string) => {
     setValue(raw);
+    if (noView) setNoView(false);
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => saveNow(raw), 700);
+  };
+  const chooseNoView = () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    setValue("");
+    savedRef.current = null;
+    setNoView(true);
+    handlers.noView(card.id);
   };
   const onBlur = () => {
     if (timerRef.current) clearTimeout(timerRef.current);
@@ -2605,6 +2617,9 @@ function NumberBody({
         />
       </div>
       <span className="sr-only">{lang === "ar" ? "المبلغ" : "Amount"}</span>
+      <div className="mt-3">
+        <NoViewButton s={s} active={noView} onClick={chooseNoView} />
+      </div>
     </div>
   );
 }
@@ -2617,16 +2632,19 @@ function NumberBody({
  */
 function TextBody({
   lang,
+  s,
   card,
   vote,
   handlers,
 }: {
   lang: Lang;
+  s: S;
   card: CardDef;
   vote: MyVote | undefined;
   handlers: VoteHandlers;
 }) {
   const [value, setValue] = useState<string>(() => (vote?.kind === "text" ? (vote.textValue ?? "") : ""));
+  const [noView, setNoView] = useState<boolean>(() => vote?.kind === "noview");
   const savedRef = useRef<string>(vote?.kind === "text" ? (vote.textValue ?? "") : "");
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveNow = (raw: string) => {
@@ -2643,8 +2661,16 @@ function TextBody({
   );
   const onChange = (raw: string) => {
     setValue(raw);
+    if (noView) setNoView(false);
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => saveNow(raw), 900);
+  };
+  const chooseNoView = () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    setValue("");
+    savedRef.current = "";
+    setNoView(true);
+    handlers.noView(card.id);
   };
   const onBlur = () => {
     if (timerRef.current) clearTimeout(timerRef.current);
@@ -2662,6 +2688,9 @@ function TextBody({
         className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-[15px] leading-relaxed outline-none focus:border-[var(--accent)]"
       />
       <div className="mt-1 text-end text-xs text-[var(--dim)]">{value.length}/2000</div>
+      <div className="mt-3">
+        <NoViewButton s={s} active={noView} onClick={chooseNoView} />
+      </div>
     </div>
   );
 }
