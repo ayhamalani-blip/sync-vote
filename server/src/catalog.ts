@@ -1234,6 +1234,18 @@ export const CARDS: CardDef[] = [
       t("The meetup areas", "مناطق اللقاءات"),
     ),
   },
+
+  {
+    id: 206, area: "operation", item: "venue-experience", form: "preference",
+    q: t("Should SYNC provide soundproof internet meeting booths?", "هل يجب أن توفّر SYNC كبائن اجتماعات معزولة ومتصلة بالإنترنت؟"),
+    options: [
+      t("Not needed", "غير ضروري"),
+      t("2 booths", "كبينتان"),
+      t("4 booths", "4 كبائن"),
+      t("6 booths", "6 كبائن"),
+    ],
+    note: t("Small enclosed booths inside the venue where a guest can take an online call or meeting in quiet, away from the exhibition noise.", "كبائن صغيرة مغلقة داخل المكان، يدخلها الضيف ليجري مكالمة أو اجتماعاً عبر الإنترنت بهدوء، بعيداً عن ضجيج المعرض."),
+  },
   // ── Host infrastructure & readiness (proposed item) ──
   {
     id: 107, area: "operation", item: "infrastructure", form: "preference",
