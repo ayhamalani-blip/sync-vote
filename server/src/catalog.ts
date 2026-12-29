@@ -1111,7 +1111,7 @@ export const CARDS: CardDef[] = [
     q: t("What total budget should SYNC 2027 plan on?", "ما الميزانية الكلية التي يجب أن تخطط لها SYNC 2027؟"),
   },
   {
-    id: 55, area: "operation", item: "budget", form: "preference",
+    id: 55, area: "operation", item: "budget", form: "ranking",
     q: t("The largest share of funding should come from:", "أكبر حصة من التمويل يجب أن تأتي من:"),
     options: opts(t("Sponsors", "الرعاة"), t("Ticket sales", "مبيعات التذاكر"), t("Partners and government", "الشركاء والحكومة")),
   },
