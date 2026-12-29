@@ -221,6 +221,7 @@ const STR_EN = {
     assistantGreeting:
       "Hi! I can explain any card or summit idea in plain words — what it means and what it is asking. I can't tell you how to vote; that choice is yours.",
     assistantPlaceholder: "Ask about this card…",
+    assistantQuickMeaning: "What does this card mean?",
     assistantSend: "Send",
     assistantThinking: "Thinking…",
     assistantNotConfigured: "The assistant isn't available yet — it will be switched on soon. If a card is unclear, please ask the organisers.",
@@ -391,6 +392,7 @@ const STR_AR: S = {
     assistantGreeting:
       "أهلاً! أستطيع أن أشرح لك أي بطاقة أو فكرة من أفكار المؤتمر بكلمات بسيطة — ماذا تعني وماذا تطلب. لا أستطيع أن أقول لك كيف تصوّت؛ الخيار لك.",
     assistantPlaceholder: "اسأل عن هذه البطاقة…",
+    assistantQuickMeaning: "ماذا تعني بهذه البطاقة؟",
     assistantSend: "إرسال",
     assistantThinking: "جارٍ التفكير…",
     assistantNotConfigured: "المساعد غير متاح بعد — سيتم تشغيله قريباً. إذا كانت بطاقة غير واضحة، اسأل المنظّمين من فضلك.",
@@ -3816,8 +3818,8 @@ function Assistant({
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages, sending, open]);
 
-  const send = async () => {
-    const question = draft.trim();
+  const sendText = async (raw: string) => {
+    const question = raw.trim();
     if (!question || sending) return;
     const history = messages.slice(-6);
     setMessages((m) => [...m, { role: "user" as const, text: question }]);
@@ -3897,6 +3899,18 @@ function Assistant({
             ))}
             {sending && <p className="text-xs text-[var(--dim)]">{s.assistantThinking}</p>}
           </div>
+          {currentCard && (
+            <div className="border-t border-[var(--border)] px-3 pt-3">
+              <button
+                type="button"
+                onClick={() => void sendText(s.assistantQuickMeaning)}
+                disabled={sending}
+                className="rounded-full border border-[var(--accent)] px-3.5 py-2 text-sm font-semibold text-[var(--accent-deep)] disabled:opacity-40"
+              >
+                {s.assistantQuickMeaning}
+              </button>
+            </div>
+          )}
           <div className="flex items-center gap-2 border-t border-[var(--border)] px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             <input
               ref={inputRef}
@@ -3905,7 +3919,7 @@ function Assistant({
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   e.preventDefault();
-                  void send();
+                  void sendText(draft);
                 }
               }}
               placeholder={s.assistantPlaceholder}
@@ -3914,7 +3928,7 @@ function Assistant({
             />
             <button
               type="button"
-              onClick={() => void send()}
+              onClick={() => void sendText(draft)}
               disabled={!draft.trim() || sending}
               aria-label={s.assistantSend}
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-white disabled:opacity-40"
