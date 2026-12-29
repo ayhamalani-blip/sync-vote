@@ -1334,6 +1334,22 @@ export const CARDS: CardDef[] = [
     ),
   },
   {
+    id: 130, area: "operation", item: "tickets", form: "multi",
+    q: t("Besides the general ticket, what other registration packages should there be?", "بالإضافة للتذاكر العامة، ماهي باقات التسجيل الأخرى؟"),
+    options: [
+      t("A VIP tier (lounges, catering, hosted meetings) + free accredited investor/media passes", "فئة كبار ضيوف (صالات وضيافة ولقاءات مستضافة) + بطاقات مجانية للمستثمرين والإعلاميين المعتمدين"),
+      t("A VIP tier only", "فئة كبار ضيوف فقط"),
+      t("One ticket type for everyone", "نوع تذكرة واحد للجميع"),
+      t("Student package", "باقة الطلاب"),
+      t("Company package", "باقة الشركات"),
+      t("Founder package", "باقة رواد الأعمال المؤسسين"),
+      t("Investor package", "باقة المستثمرين"),
+      t("Government institutions package", "باقة المؤسسات الحكومية"),
+      t("Media package", "باقة الإعلاميين"),
+    ],
+  },
+
+  {
     id: 59, area: "operation", item: "tickets", form: "matrix",
     q: t("Standard public ticket price?", "سعر التذكرة العامة العادية؟"),
     matrixRows: [
@@ -1347,17 +1363,7 @@ export const CARDS: CardDef[] = [
     ],
     matrixCols: [20, 50, 100, 150, 250, 500, 1000],
     matrixExtraCols: [t("By invitation", "دعوات"), t("Free", "مجاناً")],
-  },
-  {
-    id: 130, area: "operation", item: "tickets", form: "multi",
-    q: t("Ticket tiers beyond the public ticket should include:", "ماذا يجب أن تشمل فئات التذاكر إضافة إلى التذكرة العامة؟"),
-    options: opts(
-      t("A VIP tier (lounges, catering, hosted meetings) + free accredited investor/media passes", "فئة كبار ضيوف (صالات وضيافة ولقاءات مستضافة) + بطاقات مجانية للمستثمرين والإعلاميين المعتمدين"),
-      t("A VIP tier only", "فئة كبار ضيوف فقط"),
-      t("One ticket type for everyone", "نوع تذكرة واحد للجميع"),
-    ),
-  },
-  // ── Team, leadership & volunteers (proposed item) ──
+  },  // ── Team, leadership & volunteers (proposed item) ──
   { id: 64, area: "operation", item: "team", form: "gate", q: t("Volunteer programme", "برنامج المتطوعين") , note: t("Trained volunteers who help run the summit on the ground: guiding guests, staffing desks and stages, and supporting the team during the event days.", "متطوعون مدرَّبون يساعدون في تشغيل القمة على الأرض: إرشاد الضيوف وتغطية المكاتب والمسارح ودعم الفريق خلال أيام الحدث.") },
   {
     id: 67, area: "operation", item: "team", form: "preference",
