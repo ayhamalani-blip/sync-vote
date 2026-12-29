@@ -748,10 +748,7 @@ export const Actions = {
         if (card.form !== "open" && card.form !== "commitment") throw new Error(`Card ${args.cardId} is not a text card`);
         if (!args.textValue) throw new Error("A text answer cannot be empty");
       }
-      if (
-        args.kind === "noview" &&
-        (card.form === "open" || card.form === "commitment" || card.form === "number" || card.form === "matrix")
-      ) {
+      if (args.kind === "noview" && card.form === "matrix") {
         throw new Error(`Card ${args.cardId} has no No view state`);
       }
 
@@ -905,8 +902,8 @@ export const Actions = {
         // answers in the previous shape.
         const matchesForm = (kind: string): boolean => {
           if (card.form === "ranking") return kind === "ranking";
-          if (card.form === "number") return kind === "number";
-          if (card.form === "open" || card.form === "commitment") return kind === "text";
+          if (card.form === "number") return kind === "number" || kind === "noview";
+          if (card.form === "open" || card.form === "commitment") return kind === "text" || kind === "noview";
           if (card.form === "multi") return kind === "multi" || kind === "noview";
           if (card.form === "matrix") return kind === "matrix";
           return kind === "option" || kind === "noview";
