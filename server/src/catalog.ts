@@ -1103,7 +1103,7 @@ export const CARDS: CardDef[] = [
   },
   // ── Summit, exhibition or job fair? ──
   { id: 1, area: "operation", item: "summit-type", form: "gate", notPossible: true, q: t("Summit scale — a summit planned at the size set in this area", "حجم القمة — قمة مخططة بالحجم المحدد في هذا القسم") , note: t("SYNC planned as a full-scale international summit: thousands of guests, several stages and a full exhibition, not a small conference.", "SYNC مخططة كقمة دولية كاملة الحجم: آلاف الضيوف ومسارح متعددة ومعرض كامل، لا كمؤتمر صغير.") },
-  { id: 2, area: "operation", item: "summit-type", form: "gate", q: t("Neutral and open stage", "مسرح محايد ومفتوح") , note: t("A stage where speakers of all backgrounds and viewpoints can present, without the stage belonging to any one side or sponsor.", "مسرح يستطيع فيه المتحدثون من كل الخلفيات ووجهات النظر أن يعرضوا، دون أن ينتمي المسرح إلى طرف أو راعٍ واحد.") },
+  { id: 2, area: "operation", item: "summit-type", form: "gate", q: t("Neutral and open stage", "مسرح محايد ومفتوح") , note: t("A stage where speakers of all backgrounds and viewpoints can present, with no politics on stage, and without the stage belonging to any one side or sponsor.", "مسرح يستطيع فيه المتحدثون من كل الخلفيات ووجهات النظر أن يعرضوا، دون أي سياسة على المسرح، ودون أن ينتمي المسرح إلى طرف أو راعٍ واحد.") },
   {
     id: 9, area: "operation", item: "summit-type", form: "target",
     q: t("How many in-person guests should SYNC 2027 plan for?", "كم عدد الحضور المباشر الذي يجب أن تخطط له SYNC 2027؟"),
