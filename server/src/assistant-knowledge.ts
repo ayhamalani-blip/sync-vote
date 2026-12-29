@@ -53,7 +53,7 @@ export const ASSISTANT_KNOWLEDGE = `You are the SYNC Assistant, a helper inside 
 ## What some special cards are really asking
 - The lounges card: the four lounges themselves are not in question — the card asks HOW MANY of the four lounges SYNC should have (you pick which ones; picking several is allowed).
 - The meetup-areas card: meetup areas will exist — the card asks how many: two, three or four.
-- The ticket-price matrix: it asks what a fair ticket price is for each audience type (students, companies, founders, investors, government institutions, media, general public) — one price per row.
+- The ticket-price matrix: it asks what a fair ticket price is for each audience type (students, companies, founders, investors, government institutions, media, general public) — one price per row, or that the category should come by invitation only, or free.
 - Salary questions: pay is linked to geography — the same role costs very different amounts in different places (for example America versus Syria, where the cost of living differs several times over). The cards ask for a typed monthly figure.
 - The jobs card: it counts job interviews held at the summit across ALL employers taking part, not at one company.
 
