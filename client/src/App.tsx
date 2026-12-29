@@ -77,6 +77,7 @@ const STR_EN = {
     allDone: "All cards answered — thank you",
     areas: "Areas",
     cardOf: (i: number, n: number) => `Card ${i} of ${n}`,
+    jumpToCard: "Jump to a card",
     saved: "Saved",
     noView: "No view / not my area",
     addNote: "None of the above",
@@ -246,6 +247,7 @@ const STR_AR: S = {
     allDone: "أجبت على كل البطاقات — شكراً لك",
     areas: "المجالات",
     cardOf: (i: number, n: number) => `بطاقة ${i} من ${n}`,
+    jumpToCard: "الانتقال إلى بطاقة",
     saved: "تم الحفظ",
     noView: "لا رأي / ليس مجالي",
     addNote: "لا شيء مما سبق",
@@ -478,6 +480,97 @@ function AreaIcon({ area, size = 22 }: { area: AreaDef; size?: number }) {
     >
       <Icon size={size} strokeWidth={1.8} />
     </span>
+  );
+}
+
+/** The tracking line over the card deck, as a slider (Ayham,
+ * 2026-12-29): drag or tap it to jump straight to a card instead of
+ * flipping through every card in between. The knob follows the
+ * pointer while dragging; the jump itself happens on release, so the
+ * deck slides once, to the chosen card. Keyboard: arrows move one
+ * card, Home/End jump to the ends. */
+function PositionSlider({
+  pos,
+  total,
+  color,
+  label,
+  rtl,
+  onGo,
+}: {
+  pos: number;
+  total: number;
+  color: string;
+  label: string;
+  rtl: boolean;
+  onGo: (index: number) => void;
+}) {
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const [dragRatio, setDragRatio] = useState<number | null>(null);
+  const ratio = dragRatio ?? (total > 0 ? (pos + 1) / total : 0);
+  const ratioFromClientX = (clientX: number): number => {
+    const el = trackRef.current;
+    if (!el) return 0;
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0) return 0;
+    const raw = (clientX - rect.left) / rect.width;
+    const clamped = Math.min(1, Math.max(0, raw));
+    return rtl ? 1 - clamped : clamped;
+  };
+  const indexFromRatio = (r: number): number =>
+    Math.min(total - 1, Math.max(0, Math.floor(r * total)));
+  return (
+    <div
+      ref={trackRef}
+      role="slider"
+      aria-label={label}
+      aria-valuemin={1}
+      aria-valuemax={Math.max(1, total)}
+      aria-valuenow={pos + 1}
+      tabIndex={0}
+      className="relative mt-1 flex h-7 cursor-pointer touch-none items-center outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded-full"
+      onPointerDown={(e) => {
+        if (total <= 1) return;
+        (e.target as HTMLElement).setPointerCapture(e.pointerId);
+        setDragRatio(ratioFromClientX(e.clientX));
+      }}
+      onPointerMove={(e) => {
+        if (dragRatio !== null) setDragRatio(ratioFromClientX(e.clientX));
+      }}
+      onPointerUp={(e) => {
+        if (dragRatio === null) return;
+        const idx = indexFromRatio(ratioFromClientX(e.clientX));
+        setDragRatio(null);
+        onGo(idx);
+      }}
+      onPointerCancel={() => setDragRatio(null)}
+      onKeyDown={(e) => {
+        if (total <= 1) return;
+        const fwd = rtl ? -1 : 1;
+        if (e.key === "ArrowRight") { e.preventDefault(); onGo(pos + fwd); }
+        else if (e.key === "ArrowLeft") { e.preventDefault(); onGo(pos - fwd); }
+        else if (e.key === "Home") { e.preventDefault(); onGo(0); }
+        else if (e.key === "End") { e.preventDefault(); onGo(total - 1); }
+      }}
+    >
+      <div className="relative h-1.5 w-full rounded-full bg-[var(--border)]">
+        <div
+          className="absolute inset-y-0 rounded-full"
+          style={{
+            backgroundColor: color,
+            width: `${ratio * 100}%`,
+            ...(rtl ? { right: 0 } : { left: 0 }),
+          }}
+        />
+        <div
+          className="absolute top-1/2 h-4 w-4 -translate-y-1/2 rounded-full border border-black/10 bg-white shadow"
+          style={
+            rtl
+              ? { right: `calc(${ratio * 100}% - 8px)` }
+              : { left: `calc(${ratio * 100}% - 8px)` }
+          }
+        />
+      </div>
+    </div>
   );
 }
 
@@ -1966,12 +2059,14 @@ function Flow({
           </span>
         )}
       </div>
-      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[var(--border)]">
-        <div
-          className="h-full rounded-full transition-all"
-          style={{ width: `${((pos + 1) / visible.length) * 100}%`, backgroundColor: area.color }}
-        />
-      </div>
+      <PositionSlider
+        pos={pos}
+        total={visible.length}
+        color={area.color}
+        label={s.jumpToCard}
+        rtl={lang === "ar"}
+        onGo={goTo}
+      />
       <div className="mt-3 flex">
         <button
           type="button"
