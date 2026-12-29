@@ -269,7 +269,7 @@ export const CARDS: CardDef[] = [
     ),
   },
   // ── Keep employer focus and job fair ──
-  { id: 131, area: "direction", item: "employer-focus", form: "gate", q: t("SYNC's mission is 25,000 tech jobs. Should companies hiring Syrian talent have a programme at SYNC 2027 — employer booths, talent meetings, live vacancies?", "مهمة SYNC هي 25,000 وظيفة تقنية. هل يجب أن يكون للشركات التي توظف الكفاءات السورية برنامج في SYNC 2027 — أجنحة أصحاب عمل ولقاءات كفاءات ووظائف شاغرة مباشرة؟") },
+  { id: 131, area: "direction", item: "employer-focus", form: "gate", q: t("SYNC's mission is 25,000 tech jobs. Should companies hiring Syrian talent have a programme at SYNC 2027 — employer booths, talent meetings, live vacancies?", "مهمة SYNC هي 25,000 وظيفة تقنية. هل يجب أن يكون للشركات التي توظف الكفاءات السورية برنامج في SYNC 2027 — أجنحة أصحاب عمل ولقاءات كفاءات ووظائف شاغرة مباشرة؟") , note: t("A dedicated programme for companies that hire Syrian tech talent: booths where they present themselves, meetings with candidates, and live job vacancies at the summit.", "برنامج مخصص للشركات التي توظف الكفاءات التقنية السورية: أجنحة تعرض فيها نفسها ولقاءات مع المرشحين ووظائف شاغرة مباشرة في القمة.") },
   {
     id: 132, area: "direction", item: "employer-focus", form: "threshold",
     q: t("What success threshold are we aiming for on jobs?", "ما هو حد النجاح الذي نتطلع إليه في الوظائف؟"),
@@ -409,7 +409,7 @@ export const CARDS: CardDef[] = [
       t("Angel-led: 30% VC, 70% angels and family offices", "بقيادة الأفراد: 30% صناديق، 70% أفراد ومكاتب عائلية"),
     ),
   },
-  { id: 86, area: "audiences", item: "startups-investors", form: "gate", q: t("Should accelerators, incubators, co-working hubs and ecosystem support organisations have a formal programme at SYNC 2027 (not just attend)?", "هل يجب أن يكون للمسرعات والحاضنات ومساحات العمل المشترك ومنظمات دعم المنظومة برنامج رسمي في SYNC 2027 (لا مجرد حضور)؟") },
+  { id: 86, area: "audiences", item: "startups-investors", form: "gate", q: t("Should accelerators, incubators, co-working hubs and ecosystem support organisations have a formal programme at SYNC 2027 (not just attend)?", "هل يجب أن يكون للمسرعات والحاضنات ومساحات العمل المشترك ومنظمات دعم المنظومة برنامج رسمي في SYNC 2027 (لا مجرد حضور)؟") , note: t("Accelerators, incubators, co-working hubs and support organisations taking an active role in the programme — running sessions and activities — rather than only attending as guests.", "المسرعات والحاضنات ومساحات العمل المشترك ومنظمات الدعم تأخذ دوراً فعّالاً في البرنامج: تدير جلسات وأنشطة، بدل الحضور كضيوف فقط.") },
   {
     id: 87, area: "audiences", item: "startups-investors", form: "number", unit: "count",
     q: t("Type the number of accelerators, incubators, hubs and support organisations SYNC should recruit as programme partners.", "اكتب عدد المسرعات والحاضنات والمساحات ومنظمات الدعم التي يجب أن تستقطبها SYNC كشركاء برنامج."),
@@ -468,8 +468,8 @@ export const CARDS: CardDef[] = [
     ),
   },
   // ── Government ──
-  { id: 84, area: "audiences", item: "government", form: "gate", q: t("Should SYNC host one Syrian pavilion that presents Syria's ecosystem — ministries, free zones, universities, Syrian startups — to foreign guests in one place?", "هل يجب أن تستضيف SYNC جناحاً سورياً واحداً يقدم منظومة سوريا — الوزارات والمناطق الحرة والجامعات والشركات السورية — للضيوف الأجانب في مكان واحد؟") },
-  { id: 63, area: "audiences", item: "government", form: "gate", q: t("Government in the room (one-window pavilion)", "الحكومة حاضرة (جناح النافذة الواحدة)") },
+  { id: 84, area: "audiences", item: "government", form: "gate", q: t("Should SYNC host one Syrian pavilion that presents Syria's ecosystem — ministries, free zones, universities, Syrian startups — to foreign guests in one place?", "هل يجب أن تستضيف SYNC جناحاً سورياً واحداً يقدم منظومة سوريا — الوزارات والمناطق الحرة والجامعات والشركات السورية — للضيوف الأجانب في مكان واحد؟") , note: t("One pavilion presenting Syria's whole tech ecosystem — ministries, free zones, universities and Syrian startups — together in a single place for foreign guests.", "جناح واحد يقدم منظومة التقنية السورية كاملة: الوزارات والمناطق الحرة والجامعات والشركات السورية الناشئة، مجتمعة في مكان واحد أمام الضيوف الأجانب.") },
+  { id: 63, area: "audiences", item: "government", form: "gate", q: t("Government in the room (one-window pavilion)", "الحكومة حاضرة (جناح النافذة الواحدة)") , note: t("The government present at the summit inside one shared pavilion, where companies and guests handle their official matters in a single place instead of visiting separate offices.", "الحكومة حاضرة في القمة داخل جناح واحد مشترك، تنجز فيه الشركات والضيوف معاملاتهم الرسمية في مكان واحد بدل زيارة مكاتب منفصلة.") },
   {
     id: 65, area: "audiences", item: "government", form: "preference",
     q: t("Government presence at SYNC should be:", "حضور الحكومة في SYNC يجب أن يكون:"),
@@ -559,7 +559,7 @@ export const CARDS: CardDef[] = [
     ),
   },
   // ── Participating countries & pavilions (proposed item) ──
-  { id: 78, area: "audiences", item: "countries-pavilions", form: "gate", q: t("Should foreign countries exhibit at SYNC 2027 in national pavilions (each country presenting its startups and ecosystem under its own flag)?", "هل يجب أن تعرض الدول الأجنبية في SYNC 2027 ضمن أجنحة وطنية (كل دولة تقدم شركاتها ومنظومتها تحت علمها)؟") },
+  { id: 78, area: "audiences", item: "countries-pavilions", form: "gate", q: t("Should foreign countries exhibit at SYNC 2027 in national pavilions (each country presenting its startups and ecosystem under its own flag)?", "هل يجب أن تعرض الدول الأجنبية في SYNC 2027 ضمن أجنحة وطنية (كل دولة تقدم شركاتها ومنظومتها تحت علمها)؟") , note: t("Countries exhibiting under their own flag, each presenting its startups and ecosystem in its own pavilion, the way countries do at large international summits.", "دول تعرض تحت علمها، وكل دولة تقدم شركاتها ومنظومتها في جناحها الخاص، كما يحدث في القمم الدولية الكبيرة.") },
   {
     id: 79, area: "audiences", item: "countries-pavilions", form: "target",
     q: t("How many countries should SYNC 2027 target for official participation (delegations or pavilions)?", "كم دولة يجب أن تستهدف SYNC 2027 لمشاركة رسمية (وفود أو أجنحة)؟"),
@@ -1036,7 +1036,7 @@ export const CARDS: CardDef[] = [
       t("One wave: everyone 6 months out", "موجة واحدة: الجميع قبل 6 أشهر"),
     ),
   },
-  { id: 106, area: "mcom", item: "invitation", form: "gate", q: t("Should SYNC run pre-summit events in diaspora and partner cities (e.g. Berlin, Dubai, Riyadh, Silicon Valley) to recruit guests and delegations?", "هل يجب أن تنظم SYNC فعاليات تمهيدية في مدن المغتربين والشركاء (برلين، دبي، الرياض، وادي السيليكون) لاستقطاب الضيوف والوفود؟") },
+  { id: 106, area: "mcom", item: "invitation", form: "gate", q: t("Should SYNC run pre-summit events in diaspora and partner cities (e.g. Berlin, Dubai, Riyadh, Silicon Valley) to recruit guests and delegations?", "هل يجب أن تنظم SYNC فعاليات تمهيدية في مدن المغتربين والشركاء (برلين، دبي، الرياض، وادي السيليكون) لاستقطاب الضيوف والوفود؟") , note: t("Smaller SYNC events held before the summit in cities where the Syrian diaspora and partners live, to build interest and bring delegations and guests to Syria for the main event.", "فعاليات أصغر لـ SYNC تُقام قبل القمة في مدن المغتربين السوريين والشركاء، لبناء الاهتمام وجلب الوفود والضيوف إلى سوريا للحدث الرئيسي.") },
 
   // ══ AREA 5 — Operation ══════════════════════════════════════════
   // ── Two or three days? ──
@@ -1098,8 +1098,8 @@ export const CARDS: CardDef[] = [
     note: t("The ramp before this point is set in the operating plan, not voted.", "التدرج قبل هذه النقطة يُحدد في خطة التشغيل، لا بالتصويت."),
   },
   // ── Summit, exhibition or job fair? ──
-  { id: 1, area: "operation", item: "summit-type", form: "gate", notPossible: true, q: t("Summit scale — a summit planned at the size set in this area", "حجم القمة — قمة مخططة بالحجم المحدد في هذا القسم") },
-  { id: 2, area: "operation", item: "summit-type", form: "gate", q: t("Neutral and open stage", "مسرح محايد ومفتوح") },
+  { id: 1, area: "operation", item: "summit-type", form: "gate", notPossible: true, q: t("Summit scale — a summit planned at the size set in this area", "حجم القمة — قمة مخططة بالحجم المحدد في هذا القسم") , note: t("SYNC planned as a full-scale international summit: thousands of guests, several stages and a full exhibition, not a small conference.", "SYNC مخططة كقمة دولية كاملة الحجم: آلاف الضيوف ومسارح متعددة ومعرض كامل، لا كمؤتمر صغير.") },
+  { id: 2, area: "operation", item: "summit-type", form: "gate", q: t("Neutral and open stage", "مسرح محايد ومفتوح") , note: t("A stage where speakers of all backgrounds and viewpoints can present, without the stage belonging to any one side or sponsor.", "مسرح يستطيع فيه المتحدثون من كل الخلفيات ووجهات النظر أن يعرضوا، دون أن ينتمي المسرح إلى طرف أو راعٍ واحد.") },
   {
     id: 9, area: "operation", item: "summit-type", form: "target",
     q: t("How many in-person guests should SYNC 2027 plan for?", "كم عدد الحضور المباشر الذي يجب أن تخطط له SYNC 2027؟"),
@@ -1151,7 +1151,7 @@ export const CARDS: CardDef[] = [
     options: opts(t("At least 80 speakers", "80 متحدثاً على الأقل"), t("At least 150 speakers", "150 متحدثاً على الأقل"), t("At least 250 speakers", "250 متحدثاً على الأقل")),
   },
   // ── Venue & guest experience (proposed item) ──
-  { id: 40, area: "operation", item: "venue-experience", form: "gate", q: t("Dedicated lounges", "صالات مخصصة") },
+  { id: 40, area: "operation", item: "venue-experience", form: "gate", q: t("Dedicated lounges", "صالات مخصصة") , note: t("Separate comfortable spaces at the venue, each for a specific group — startups, investors, VIPs and partners — to meet, talk and work away from the exhibition floor.", "مساحات مريحة منفصلة في المكان، كل واحدة لمجموعة محددة: الشركات الناشئة والمستثمرون وكبار الضيوف والشركاء، للقاء والحديث والعمل بعيداً عن قاعة المعرض.") },
   {
     id: 43, area: "operation", item: "venue-experience", form: "preference",
     q: t("Main-stage production level?", "مستوى إنتاج المسرح الرئيسي؟"),
@@ -1340,7 +1340,7 @@ export const CARDS: CardDef[] = [
     ),
   },
   // ── Team, leadership & volunteers (proposed item) ──
-  { id: 64, area: "operation", item: "team", form: "gate", q: t("Volunteer programme", "برنامج المتطوعين") },
+  { id: 64, area: "operation", item: "team", form: "gate", q: t("Volunteer programme", "برنامج المتطوعين") , note: t("Trained volunteers who help run the summit on the ground: guiding guests, staffing desks and stages, and supporting the team during the event days.", "متطوعون مدرَّبون يساعدون في تشغيل القمة على الأرض: إرشاد الضيوف وتغطية المكاتب والمسارح ودعم الفريق خلال أيام الحدث.") },
   {
     id: 67, area: "operation", item: "team", form: "preference",
     q: t("The host committee's core should be:", "أساس اللجنة المستضيفة يجب أن يكون:"),
@@ -1372,12 +1372,12 @@ export const CARDS: CardDef[] = [
   {
     id: 71, area: "operation", item: "team", form: "number", unit: "usdMonth",
     q: t("Average monthly salary for team members based inside Syria?", "متوسط الراتب الشهري لأعضاء الفريق المتمركزين داخل سوريا؟"),
-    note: t("Type the amount in US dollars per month. Applies only to inside-Syria-based staff (Card 70).", "اكتب المبلغ بالدولار الأمريكي شهرياً. ينطبق فقط على الفريق المتمركز داخل سوريا (البطاقة 70)."),
+    note: t("The average monthly salary, in US dollars, for team members based inside Syria — the location question comes earlier in this section.", "متوسط الراتب الشهري بالدولار الأمريكي لأعضاء الفريق المتمركزين داخل سوريا — وسؤال الموقع يأتي قبل هذا في هذا القسم."),
   },
   {
     id: 72, area: "operation", item: "team", form: "number", unit: "usdMonth",
     q: t("Average monthly salary for team members based outside Syria?", "متوسط الراتب الشهري لأعضاء الفريق المتمركزين خارج سوريا؟"),
-    note: t("Type the amount in US dollars per month. Applies only to outside-Syria-based staff (Card 70).", "اكتب المبلغ بالدولار الأمريكي شهرياً. ينطبق فقط على الفريق المتمركز خارج سوريا (البطاقة 70)."),
+    note: t("The average monthly salary, in US dollars, for team members based outside Syria, where living costs are higher.", "متوسط الراتب الشهري بالدولار الأمريكي لأعضاء الفريق المتمركزين خارج سوريا، حيث كلفة المعيشة أعلى."),
   },
   {
     id: 73, area: "operation", item: "team", form: "number", unit: "count",
